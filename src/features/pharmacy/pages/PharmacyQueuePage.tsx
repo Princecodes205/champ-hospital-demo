@@ -58,6 +58,7 @@ export const PharmacyQueuePage = ({
   const columns = [
     { header: 'Patient', accessor: 'patient_name' },
     { header: 'No.', accessor: 'patient_number' },
+    { header: 'Prescribed Drugs', accessor: 'drugs' },
     { header: 'Items', accessor: 'itemCount' },
     { header: 'Payment', accessor: 'payment_status' },
     { header: 'Time waiting', accessor: 'time_waiting' },
@@ -65,12 +66,25 @@ export const PharmacyQueuePage = ({
 
   const tableData = filtered.map(v => {
     const dispensedCount = v.items.filter(i => i.dispensed).length;
+    const drugsList = v.items.map(i => (
+      <div key={i.prescription_item_id} className="text-xs text-foreground leading-none">
+        {i.drug_name}{i.strength ? ` (${i.strength})` : ''}
+        <div className="text-[10px] text-muted-foreground">
+          {i.dose} • {i.frequency} • {i.duration} • Qty {i.quantity}
+        </div>
+      </div>
+    ));
     return {
       ...v,
       patient_name: (
         <div className="flex flex-col cursor-pointer hover:text-primary" onClick={() => onVisitClick?.(v)}>
           <span className="font-medium">{v.patient_name}</span>
           <span className="text-xs text-muted-foreground">#{v.patient_number}</span>
+        </div>
+      ),
+      drugs: (
+        <div className="space-y-1">
+          {drugsList.length > 0 ? drugsList : <span className="text-xs text-muted-foreground italic">—</span>}
         </div>
       ),
       itemCount: (

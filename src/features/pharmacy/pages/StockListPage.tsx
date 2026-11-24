@@ -8,11 +8,12 @@ import {
   LoadingSpinner,
 } from '../../../components/ui';
 import { useStockOverview } from '../usePharmacy';
+import { formatNaira } from '../../../lib/formatters';
 import type { StockStatus } from '../types';
 
 /** Stage 4 Task 11 — Stock list screen.
  * Server-side search + filter chips + pagination (25) + skeleton rows.
- * Columns: drug / strength / form / on hand / reorder level / status / nearest expiry.
+ * Columns: drug / strength / form / count / unit price / reorder level / status / nearest expiry.
  */
 export const StockListPage = () => {
   const [search, setSearch] = useState<string | null>(null);
@@ -136,7 +137,9 @@ export const StockListPage = () => {
             { header: 'Drug', accessor: 'name' },
             { header: 'Strength', accessor: 'strength' },
             { header: 'Form', accessor: 'form' },
-            { header: 'On hand', accessor: 'on_hand' },
+            { header: 'Count', accessor: 'on_hand' },
+            { header: 'Unit Price', accessor: 'unit_price_naira' },
+            { header: 'Reorder Level', accessor: 'reorder_level' },
             { header: 'Status', accessor: 'status' },
             { header: 'Nearest expiry', accessor: 'nearest_expiry' },
           ]}
@@ -155,6 +158,8 @@ export const StockListPage = () => {
               strength: row.strength,
               form: row.form,
               on_hand: String(row.on_hand),
+              unit_price_naira: formatNaira(row.unit_price_naira),
+              reorder_level: String(row.reorder_level),
               status: (
                 <Badge variant={variantFor(status)}>
                   {status === 'out' ? 'Out of stock' : status === 'low' ? 'Low stock' : 'In stock'}

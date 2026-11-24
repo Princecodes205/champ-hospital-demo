@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Button,
   Input,
@@ -10,10 +10,10 @@ import {
 } from "../../components/ui";
 import { useVisit } from "./useVisit";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Drug, PrescriptionItem } from "../drugs/types";
+import type { PrescriptionItem } from "../drugs/types";
 import { supabase } from "../../lib/supabase";
 import { formatNaira } from "../../lib/formatters";
-import { useDrugStockStatus } from "../pharmacy/usePharmacy";
+import { useDrugStockStatus, useDrugCatalog } from "../pharmacy/usePharmacy";
 
 export const VisitPage = ({
   visitId,
@@ -59,16 +59,69 @@ export const VisitPage = ({
   const [prescriptionsForm, setPrescriptionsForm] = useState<
     PrescriptionItem[]
   >([]);
-  const [drugSearch, setDrugSearch] = useState("");
-  const [allDrugs, setAllDrugs] = useState<Drug[]>([]);
-  const [filteredDrugs, setFilteredDrugs] = useState<Drug[]>([]);
 
-  // Stock status for prescribed drugs (doctor-facing: status only, no quantities or costs)
-  const prescribedDrugIds = useMemo(
-    () => [...new Set(prescriptionsForm.map((p) => p.drug_id))],
-    [prescriptionsForm],
+  // Drug catalog for search — from the pharmacy module (active drugs).
+  const { data: catalogDrugs } = useDrugCatalog();
+  const catalog = useMemo(
+    () =>
+      (catalogDrugs ?? []).map((d: any) => ({
+        id: d.id,
+        name: d.name,
+        strength: d.strength,
+        form: d.form,
+        unit_price_naira: d.unit_price_naira,
+        is_active: d.is_active,
+      })),
+    [catalogDrugs],
   );
-  const { data: stockStatus } = useDrugStockStatus(prescribedDrugIds);
+
+  // Stock status for every catalog drug (doctor-facing: status only,
+  // no quantities or costs) — so search results show correct in-stock
+  // / low-stock / out-of-stock badges even before a drug is prescribed.
+  const catalogDrugIds = useMemo(
+    () => catalog.map((d) => d.id),
+    [catalog],
+  );
+  const { data: stockStatus } = useDrugStockStatus(catalogDrugIds);
+
+  const [drugSearch, setDrugSearch] = useState("");
+
+  // Search results from the live pharmacy catalog — every active drug shows,
+  // with its correct stock-status badge (in stock / low / out of stock).
+  const filteredDrugs = useMemo(
+    () =>
+      catalog.filter((d: any) =>
+        d.name.toLowerCase().includes(drugSearch.toLowerCase()),
+      ),
+    [catalog, drugSearch],
+  );
+
+  // Add a drug to the prescription form. Out-of-stock drugs cannot be
+  // prescribed by the doctor — the badge shows the status, but the add is
+  // blocked regardless of whether the user clicks a search result or
+  // presses "Add Selected Drug".
+  const addDrug = useCallback(
+    (drug: any) => {
+      const status = stockStatus?.find((s: any) => s.drug_id === drug.id)?.status;
+      if (status === 'out') {
+        addToast(`Cannot prescribe "${drug.name}": it is out of stock.`, 'error');
+        return;
+      }
+      setPrescriptionsForm((prev) => [
+        ...prev,
+        {
+          drug_id: drug.id,
+          dose: "",
+          frequency: "",
+          duration: "",
+          quantity: 1,
+          instructions: "",
+        },
+      ]);
+      setDrugSearch("");
+    },
+    [stockStatus, addToast],
+  );
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [removingChargeId, setRemovingChargeId] = useState<string | null>(null);
@@ -82,40 +135,7 @@ export const VisitPage = ({
   const [allServices, setAllServices] = useState<any[]>([]);
   const [visitCharges, setVisitCharges] = useState<any[]>([]);
 
-  // Load drug catalog for search — only drugs with available stock (non-expired batches with remaining qty)
-  useEffect(() => {
-    const loadDrugs = async () => {
-      const today = new Date().toISOString().slice(0, 10);
-      const { data, error } = await supabase
-        .from("drugs")
-        .select(
-          `*,
-          stock_batches!inner(id, quantity_remaining, expiry_date)`
-        )
-        .eq("is_active", true)
-        .gt("stock_batches.quantity_remaining", 0)
-        .gt("stock_batches.expiry_date", today);
-      if (error) {
-        addToast(`Failed to load drug catalog: ${error.message}`, "error");
-        return;
-      }
-      if (data) {
-        // Dedup drugs (a drug can have multiple batches)
-        const seen = new Set<string>();
-        const drugs = (data as any[])
-          .filter((d) => {
-            if (seen.has(d.id)) return false;
-            seen.add(d.id);
-            return true;
-          })
-          .map((d) => ({ ...d, stock_batches: undefined }));
-        setAllDrugs(drugs as Drug[]);
-        setFilteredDrugs(drugs as Drug[]);
-      }
-    };
-    loadDrugs();
-  }, [addToast]);
-
+  // Load drug catalog for search from the pharmacy module — active drugs with available stock.
   // Load existing data into forms when visit data changes
   useEffect(() => {
     if (vitals) {
@@ -138,7 +158,14 @@ export const VisitPage = ({
         plan: consultation.plan || "",
       });
     }
-    if (prescriptions && prescriptionsForm.length === 0) {
+    // Load existing prescriptions into the form so a completed visit still
+    // displays the drugs prescribed. New (non-completed) visits start empty
+    // so the doctor adds drugs explicitly.
+    if (
+      prescriptions &&
+      prescriptionsForm.length === 0 &&
+      visit?.status === 'completed'
+    ) {
       setPrescriptionsForm(
         prescriptions.map((p) => ({
           drug_id: p.drug_id,
@@ -882,13 +909,7 @@ export const VisitPage = ({
                 className="w-full"
                 value={drugSearch}
                 onChange={(e) => {
-                  const val = e.target.value;
-                  setDrugSearch(val);
-                  const filtered =
-                    allDrugs.filter((d: any) =>
-                      d.name.toLowerCase().includes(val.toLowerCase()),
-                    ) || [];
-                  setFilteredDrugs(filtered);
+                  setDrugSearch(e.target.value);
                 }}
               />
               {drugSearch.trim() !== "" && filteredDrugs.length > 0 && (
@@ -898,19 +919,7 @@ export const VisitPage = ({
                       key={d.id}
                       type="button"
                       onClick={() => {
-                        setPrescriptionsForm([
-                          ...prescriptionsForm,
-                          {
-                            drug_id: d.id,
-                            dose: "",
-                            frequency: "",
-                            duration: "",
-                            quantity: 1,
-                            instructions: "",
-                          },
-                        ]);
-                        setDrugSearch("");
-                        setFilteredDrugs(allDrugs);
+                        addDrug(d);
                       }}
                       className="w-full text-left px-3 py-2 text-sm hover:bg-muted hover:text-primary transition-colors border-b last:border-0"
                     >
@@ -948,25 +957,7 @@ export const VisitPage = ({
                     (d) => d.name.toLowerCase() === drugSearch.toLowerCase(),
                   ) || filteredDrugs[0];
                 if (!drug) return;
-                // Block adding out-of-stock drugs (stock status only; no quantities visible to doctor)
-                const status = stockStatus?.find((s: any) => s.drug_id === drug.id)?.status;
-                if (status === 'out') {
-                  addToast(`Cannot prescribe "${drug.name}": it is out of stock.`, 'error');
-                  return;
-                }
-                setPrescriptionsForm([
-                  ...prescriptionsForm,
-                  {
-                    drug_id: drug.id,
-                    dose: "",
-                    frequency: "",
-                    duration: "",
-                    quantity: 1,
-                    instructions: "",
-                  },
-                ]);
-                setDrugSearch("");
-                setFilteredDrugs(allDrugs);
+                addDrug(drug);
               }}
               className="w-full md:w-auto"
               disabled={filteredDrugs.length === 0 || drugSearch.trim() === ""}
@@ -983,7 +974,7 @@ export const VisitPage = ({
             ) : (
               <div className="space-y-2">
                 {prescriptionsForm.map((item, idx) => {
-                  const drug = allDrugs.find((d) => d.id === item.drug_id);
+                  const drug = catalog.find((d) => d.id === item.drug_id);
                   return (
                     <div
                       key={item.drug_id || idx}
