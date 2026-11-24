@@ -22,6 +22,7 @@ DECLARE
   v_caller_role user_role;
   v_line jsonb;
   v_drug_id UUID;
+  v_drug_name TEXT;
   v_batch_id UUID;
   v_batch_number TEXT;
   v_expiry_date DATE;
@@ -53,7 +54,8 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Validate all lines before writing anything.
+  -- Validate all lines before writing anything. Look up the drug name so
+  -- validation errors are actionable (show the drug name, not a raw UUID).
   FOREACH v_line IN ARRAY p_lines LOOP
     v_drug_id := (v_line->>'drug_id')::UUID;
     v_expiry_date := (v_line->>'expiry_date')::DATE;
@@ -61,16 +63,21 @@ BEGIN
     v_unit_cost := (v_line->>'unit_cost_kobo')::INTEGER;
     v_batch_number := trim(v_line->>'batch_number');
 
+    SELECT name INTO v_drug_name FROM drugs WHERE id = v_drug_id;
+    IF v_drug_name IS NULL THEN
+      RAISE EXCEPTION 'Drug % not found in catalog.', v_drug_id;
+    END IF;
+
     IF v_expiry_date <= CURRENT_DATE THEN
-      RAISE EXCEPTION 'Expiry date for drug % must be in the future.', v_drug_id;
+      RAISE EXCEPTION 'Expiry date for drug "%" must be in the future.', v_drug_name;
     END IF;
 
     IF v_quantity <= 0 THEN
-      RAISE EXCEPTION 'Quantity must be greater than zero for drug %.', v_drug_id;
+      RAISE EXCEPTION 'Quantity must be greater than zero for drug "%".', v_drug_name;
     END IF;
 
     IF v_batch_number = '' THEN
-      RAISE EXCEPTION 'Batch number is required for drug %.', v_drug_id;
+      RAISE EXCEPTION 'Batch number is required for drug "%".', v_drug_name;
     END IF;
   END LOOP;
 
