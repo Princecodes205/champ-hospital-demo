@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Button, Input, Table, Badge, Dialog, useToast } from '../../components/ui';
+import { Button, Input, Table, Badge, Dialog, LoadingSpinner, useToast } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
 import type { Profile } from '../../lib/supabase';
 
@@ -8,10 +8,80 @@ export const StaffPage = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newStaff, setNewStaff] = useState({ username: '', password: '', full_name: '', role: 'doctor' });
+  const [roleFilter, setRoleFilter] = useState<'all' | 'owner' | 'doctor' | 'nurse' | 'pharmacist'>('all');
   const [isAdding, setIsAdding] = useState(false);
   const [resettingPwdId, setResettingPwdId] = useState<string | null>(null);
   const [togglingStatusId, setTogglingStatusId] = useState<string | null>(null);
   const { addToast } = useToast();
+
+  const ROLE_LABELS: Record<string, string> = {
+    owner: 'Owner',
+    doctor: 'Doctor',
+    nurse: 'Nurse',
+    pharmacist: 'Pharmacist',
+  };
+
+  // supabase-js wraps non-2xx Edge Function responses in a generic
+  // "Edge Function returned a non-2xx status code" error. The function's real
+  // JSON body ({ error: "..." }) can arrive as err.body (object OR raw string),
+  // err.data, or err.error. Parse all of them so users see the actual reason
+  // (username taken, enum violation, missing field, server config error) rather
+  // than the generic wrapper.
+  const extractCreateStaffError = async (err: any): Promise<string> => {
+    // 1. Gather all candidate carriers of the real message.
+    const candidates: any[] = [];
+    if (err?.body) candidates.push(err.body);
+    if (err?.data) candidates.push(err.data);
+    if (err?.error) candidates.push(err.error);
+
+    for (const c of candidates) {
+      if (c == null) continue;
+
+      // Response-like object with a .json() method — read and parse it.
+      if (typeof c.json === 'function') {
+        try {
+          const parsed = await c.json();
+          if (parsed && typeof parsed === 'object' && parsed.error)
+            return String(parsed.error);
+          return String(parsed);
+        } catch {
+          /* not parseable JSON, try next candidate */
+        }
+      }
+
+      // Raw JSON string.
+      if (typeof c === 'string') {
+        try {
+          const parsed = JSON.parse(c);
+          if (parsed && typeof parsed === 'object' && parsed.error)
+            return String(parsed.error);
+          return c;
+        } catch {
+          return c;
+        }
+      }
+
+      // Plain object with .error.
+      if (typeof c === 'object' && c.error) return String(c.error);
+
+      // Last-resort stringify for any object body.
+      if (typeof c === 'object' && !Array.isArray(c)) {
+        const asText = JSON.stringify(c);
+        if (asText && asText !== '{}' && asText.length > 2) {
+          try {
+            const parsed = JSON.parse(asText);
+            if (parsed && typeof parsed === 'object' && parsed.error)
+              return String(parsed.error);
+          } catch {
+            /* not JSON, ignore */
+          }
+        }
+      }
+    }
+
+    // Fallback: the generic wrapper message.
+    return err?.message || 'Failed to add staff.';
+  };
 
   const fetchStaff = async () => {
     const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
@@ -29,6 +99,13 @@ export const StaffPage = () => {
   const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsAdding(true);
+    // Client-side validation so users get a clear message before hitting the
+    // Edge Function (Supabase Auth requires passwords ≥ 6 characters).
+    if (newStaff.password.length < 6) {
+      addToast('Password must be at least 6 characters.', 'error');
+      setIsAdding(false);
+      return;
+    }
     try {
       const { error } = await supabase.functions.invoke('create-staff', {
         body: newStaff,
@@ -39,7 +116,14 @@ export const StaffPage = () => {
       setNewStaff({ username: '', password: '', full_name: '', role: 'doctor' });
       addToast('Staff member added successfully.', 'success');
     } catch (err: any) {
-      addToast(err.message || 'Failed to add staff.', 'error');
+      // supabase-js wraps non-2xx Edge Function responses in a generic
+      // "Edge Function returned a non-2xx status code" error. The real reason
+      // lives in the function's JSON response body, which can arrive in many
+      // shapes: err.body (object, raw JSON string, or a Response), err.data,
+      // err.error, or nested inside err. Log the full shape for diagnosis.
+      console.error('create-staff error:', err);
+      console.error('create-staff error body:', JSON.stringify(err?.body, null, 2));
+      addToast(await extractCreateStaffError(err), 'error');
     } finally {
       setIsAdding(false);
     }
@@ -94,12 +178,15 @@ export const StaffPage = () => {
     { header: 'Actions', accessor: 'actions' },
   ];
 
-  const tableData = (staff || []).map(s => {
-    if (!s) return {};
-    return {
-      ...s,
-      status: <Badge variant={s.is_active ? 'success' : 'error'}>{s.is_active ? 'Active' : 'Inactive'}</Badge>,
-      actions: (
+  const tableData = (staff || [])
+    .filter(s => roleFilter === 'all' || s.role === roleFilter)
+    .map(s => {
+      if (!s) return {};
+      return {
+        ...s,
+        role: <span className="text-sm text-foreground">{ROLE_LABELS[s.role] ?? s.role}</span>,
+        status: <Badge variant={s.is_active ? 'success' : 'error'}>{s.is_active ? 'Active' : 'Inactive'}</Badge>,
+        actions: (
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => s.id && handleResetPassword(s.id)} className="text-xs py-1 px-2" isLoading={resettingPwdId === s.id} disabled={!s.id || resettingPwdId === s.id}>
             Reset Pwd
@@ -126,23 +213,28 @@ export const StaffPage = () => {
           <h1 className="text-2xl font-bold">Staff Management</h1>
           <p className="text-sm text-muted-foreground">Manage hospital personnel and access</p>
         </div>
-        <Button onClick={() => setIsAddOpen(true)}>Add Staff</Button>
+        <div className="flex items-center gap-2">
+          <Button onClick={() => setIsAddOpen(true)}>Add Staff</Button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <span className="text-xs text-muted-foreground">Filter by role:</span>
+        {(['all', 'owner', 'doctor', 'nurse', 'pharmacist'] as const).map(r => (
+          <Button
+            key={r}
+            variant="ghost"
+            size="sm"
+            onClick={() => setRoleFilter(r)}
+            className={`rounded-control ${roleFilter === r ? 'bg-primary text-primary-foreground' : ''}`}
+          >
+            {r === 'all' ? 'All' : ROLE_LABELS[r]}
+          </Button>
+        ))}
       </div>
 
       {isLoading ? (
-        <div className="space-y-2">
-          <div className="h-8 w-48 bg-muted animate-pulse rounded mb-4" />
-          <div className="border rounded-lg p-4 space-y-4">
-            {[...Array(5)].map((_, i) => (
-              <div key={i} className="grid grid-cols-5 gap-4 py-2 border-b last:border-0">
-                <div className="h-4 bg-muted animate-pulse rounded col-span-2" />
-                <div className="h-4 bg-muted animate-pulse rounded" />
-                <div className="h-4 bg-muted animate-pulse rounded" />
-                <div className="h-4 bg-muted animate-pulse rounded" />
-              </div>
-            ))}
-          </div>
-        </div>
+        <LoadingSpinner />
       ) : (
         <Table columns={columns} data={tableData} />
       )}
@@ -164,6 +256,7 @@ export const StaffPage = () => {
           <Input
             label="Password"
             type="password"
+            minLength={6}
             value={newStaff.password}
             onChange={e => setNewStaff({...newStaff, password: e.target.value})}
             required
@@ -175,8 +268,10 @@ export const StaffPage = () => {
               value={newStaff.role}
               onChange={e => setNewStaff({...newStaff, role: e.target.value as any})}
             >
+              <option value="owner">Owner</option>
               <option value="doctor">Doctor</option>
               <option value="nurse">Nurse</option>
+              <option value="pharmacist">Pharmacist</option>
             </select>
           </div>
           <Button type="submit" className="w-full" isLoading={isAdding}>Create Account</Button>

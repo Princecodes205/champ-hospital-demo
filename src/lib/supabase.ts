@@ -7,7 +7,7 @@ export type Profile = {
   id: string;
   username: string;
   full_name: string;
-  role: 'owner' | 'doctor' | 'nurse';
+  role: 'owner' | 'doctor' | 'nurse' | 'pharmacist';
   is_active: boolean;
   created_at: string;
 };

@@ -532,57 +532,55 @@ BEGIN
   v_offset := (p_page - 1) * p_page_size;
 
   RETURN QUERY
-  WITH drug_stock AS (
+  WITH drug_stats AS (
     SELECT
-      d.id AS drug_id,
-      d.name,
-      d.strength,
-      d.form,
-      d.unit_price_kobo AS unit_price_naira,
-      d.reorder_level,
-      COALESCE(SUM(
-        CASE
-          WHEN sb.expiry_date > CURRENT_DATE THEN sb.quantity_remaining
-          ELSE 0
-        END
-      ), 0) AS on_hand,
-      MIN(
-        CASE
-          WHEN sb.expiry_date > CURRENT_DATE AND sb.quantity_remaining > 0
-          THEN sb.expiry_date
-        END
-      ) AS nearest_expiry
+      d.id AS internal_drug_id,
+      d.name AS internal_name,
+      d.strength AS internal_strength,
+      d.form AS internal_form,
+      d.unit_price_kobo AS internal_unit_price_naira,
+      d.reorder_level AS internal_reorder_level,
+      COALESCE((
+        SELECT SUM(CASE WHEN sb.expiry_date > CURRENT_DATE THEN sb.quantity_remaining ELSE 0 END)
+        FROM stock_batches sb
+        WHERE sb.drug_id = d.id
+      ), 0)::INTEGER AS internal_on_hand,
+      (
+        SELECT MIN(sb.expiry_date)
+        FROM stock_batches sb
+        WHERE sb.drug_id = d.id
+          AND sb.expiry_date > CURRENT_DATE
+          AND sb.quantity_remaining > 0
+      ) AS internal_nearest_expiry
     FROM drugs d
-    LEFT JOIN stock_batches sb ON sb.drug_id = d.id
     WHERE (p_search IS NULL OR lower(d.name) LIKE lower('%' || p_search || '%'))
-    GROUP BY d.id, d.name, d.strength, d.form, d.unit_price_kobo, d.reorder_level
   )
   SELECT
-    drug_id,
-    name,
-    strength,
-    form,
-    unit_price_naira,
-    reorder_level,
-    on_hand,
-    nearest_expiry,
+    internal_drug_id AS drug_id,
+    internal_name AS name,
+    internal_strength AS strength,
+    internal_form AS form,
+    internal_unit_price_naira AS unit_price_naira,
+    internal_reorder_level AS reorder_level,
+    internal_on_hand AS on_hand,
+    internal_nearest_expiry AS nearest_expiry,
     CASE
-      WHEN on_hand = 0 THEN 'out'
-      WHEN on_hand <= reorder_level THEN 'low'
+      WHEN internal_on_hand = 0 THEN 'out'
+      WHEN internal_on_hand <= internal_reorder_level THEN 'low'
       ELSE 'in_stock'
     END AS status
-  FROM drug_stock
+  FROM drug_stats
   WHERE (p_status_filter IS NULL OR
-         (p_status_filter = 'out' AND on_hand = 0) OR
-         (p_status_filter = 'low' AND on_hand > 0 AND on_hand <= reorder_level) OR
-         (p_status_filter = 'in_stock' AND on_hand > reorder_level) OR
-         (p_status_filter = 'expiring' AND nearest_expiry IS NOT NULL AND nearest_expiry <= CURRENT_DATE + INTERVAL '60 days') OR
-         (p_status_filter = 'expired' AND nearest_expiry IS NOT NULL AND nearest_expiry <= CURRENT_DATE))
+         (p_status_filter = 'out' AND internal_on_hand = 0) OR
+         (p_status_filter = 'low' AND internal_on_hand > 0 AND internal_on_hand <= internal_reorder_level) OR
+         (p_status_filter = 'in_stock' AND internal_on_hand > internal_reorder_level) OR
+         (p_status_filter = 'expiring' AND internal_nearest_expiry IS NOT NULL AND internal_nearest_expiry <= CURRENT_DATE + INTERVAL '60 days') OR
+         (p_status_filter = 'expired' AND internal_nearest_expiry IS NOT NULL AND internal_nearest_expiry <= CURRENT_DATE))
   ORDER BY
-    CASE WHEN on_hand = 0 THEN 1
-         WHEN on_hand <= reorder_level THEN 2
+    CASE WHEN internal_on_hand = 0 THEN 1
+         WHEN internal_on_hand <= internal_reorder_level THEN 2
          ELSE 3 END,
-    name
+    internal_name
   LIMIT p_page_size OFFSET v_offset;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;

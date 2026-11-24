@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Button, Input, Table, EmptyState, LoadingSpinner, Dialog } from '../../components/ui';
+import { Button, Input, Table, EmptyState, LoadingSpinner, Dialog, Badge } from '../../components/ui';
 import { useInvoices } from './useInvoices';
 import { supabase } from '../../lib/supabase';
 import { useBillingSummary } from './useBillingActions';
@@ -204,7 +204,11 @@ export const InvoicesList = () => {
       ...inv,
       patientName: patients?.full_name ?? '-',
       patientNumber: patients?.patient_number ?? '-',
-      statusLabel: INVOICE_STATUS_LABEL[inv.status as InvoiceStatus],
+      statusBadge: (
+        <Badge variant={INVOICE_STATUS_VARIANT[inv.status as InvoiceStatus]}>
+          {INVOICE_STATUS_LABEL[inv.status as InvoiceStatus]}
+        </Badge>
+      ),
       statusVariant: INVOICE_STATUS_VARIANT[inv.status as InvoiceStatus],
       totalKoboFormatted: formatNaira(inv.total_naira ?? 0),
       balanceKobo: (inv.total_naira ?? 0) - (inv.amount_paid_naira ?? 0),
@@ -317,7 +321,7 @@ export const InvoicesList = () => {
               { header: 'Patient No.', accessor: 'patientNumber' },
               { header: 'Total', accessor: 'totalKoboFormatted' },
               { header: 'Balance', accessor: 'balanceKobo' },
-              { header: 'Status', accessor: 'statusLabel' },
+              { header: 'Status', accessor: 'statusBadge' },
             ]}
             data={tableData.map(row => ({
               ...row,

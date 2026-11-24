@@ -74,7 +74,26 @@ export const QueuePage = ({ onVisitClick }: { onVisitClick: (id: string) => void
         </div>
       ),
       patient_number: v.patients?.patient_number,
-      status: <Badge variant={v.status === 'completed' ? 'success' : v.status === 'cancelled' ? 'neutral' : v.status === 'waiting_doctor' ? 'warning' : 'neutral'}>{v.status.replace('_', ' ')}</Badge>,
+      status: (
+        <Badge
+          variant={
+            v.status === 'completed'
+              ? 'success'
+              : v.status === 'cancelled'
+                ? 'error'
+                : 'neutral'
+          }
+          style={
+            v.status === 'in_consultation'
+              ? { backgroundColor: '#5500FF', color: '#FFFFFF' }
+              : v.status === 'waiting_triage' || v.status === 'waiting_doctor'
+                ? { backgroundColor: '#fef3c7', color: '#854d0e' }
+                : undefined
+          }
+        >
+          {v.status.replace('_', ' ')}
+        </Badge>
+      ),
       wait_time: formatWaitTime(v.created_at),
     };
   }) || [];

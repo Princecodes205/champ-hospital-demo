@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Input, useToast } from '../../components/ui';
+import { Button, Input, LoadingSpinner, useToast } from '../../components/ui';
 import {
   useHospitalSettings,
   useUpdateHospitalSettings,
@@ -30,10 +30,7 @@ export const HospitalSettingsPage = () => {
   if (isLoading) {
     return (
       <div className="p-8 space-y-6">
-        <div className="flex flex-col space-y-2">
-          <div className="h-8 w-64 bg-muted animate-pulse rounded" />
-          <div className="h-6 w-32 bg-muted animate-pulse rounded" />
-        </div>
+        <LoadingSpinner />
       </div>
     );
   }

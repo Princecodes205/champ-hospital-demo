@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button } from '../../components/ui';
+import { Button, LoadingSpinner } from '../../components/ui';
 import { useInvoice } from './useInvoices';
 import { useHospitalSettings } from './useBillingActions';
 import { formatNaira } from '../../lib/formatters';
@@ -51,10 +51,7 @@ export const ReceiptPage = ({ invoiceId }: { invoiceId: string }) => {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm text-muted-foreground">Loading receipt…</p>
-        </div>
+        <LoadingSpinner />
       </div>
     );
   }

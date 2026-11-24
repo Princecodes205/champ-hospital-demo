@@ -4,9 +4,10 @@ interface BadgeProps {
   children: React.ReactNode;
   variant?: 'success' | 'error' | 'warning' | 'neutral';
   className?: string;
+  style?: React.CSSProperties;
 }
 
-export const Badge = ({ children, variant = 'neutral', className = '' }: BadgeProps) => {
+export const Badge = ({ children, variant = 'neutral', className = '', style }: BadgeProps) => {
   const variants = {
     success: 'bg-status-success-bg text-status-success',
     error: 'bg-status-error-bg text-status-error',
@@ -15,7 +16,7 @@ export const Badge = ({ children, variant = 'neutral', className = '' }: BadgePr
   };
 
   return (
-    <span className={`px-2 py-0.5 rounded text-xs font-medium ${variants[variant]} ${className}`}>
+    <span className={`px-2 py-0.5 rounded text-xs font-medium ${variants[variant]} ${className}`} style={style}>
       {children}
     </span>
   );

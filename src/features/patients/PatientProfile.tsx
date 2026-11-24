@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Badge, Table, Skeleton, EmptyState, useToast } from '../../components/ui';
+import { Button, Badge, Table, EmptyState, LoadingSpinner, Skeleton, useToast } from '../../components/ui';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import type { Patient } from './types';
@@ -61,18 +61,7 @@ export const PatientProfile = ({ patientId, onStartVisit }: { patientId: string,
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="flex justify-between items-start">
-          <div className="space-y-2">
-            <Skeleton className="h-8 w-64" />
-            <Skeleton className="h-4 w-32" />
-          </div>
-          <Skeleton className="h-10 w-32" />
-        </div>
-        <Skeleton className="h-32 w-full rounded-card" />
-        <div className="space-y-4">
-          <Skeleton className="h-6 w-full" />
-          <Skeleton className="h-64 w-full rounded-lg" />
-        </div>
+        <LoadingSpinner />
       </div>
     );
   }

@@ -31,7 +31,7 @@ async function seed() {
   console.log("Seeding initial owner...");
   const { data: ownerUser, error: ownerError } =
     await supabase.auth.admin.createUser({
-      email: `${ownerUsername}@staff.champhospital.internal`,
+      email: `${ownerUsername.toLowerCase()}@staff.champhospital.internal`,
       password: ownerPassword,
       email_confirm: true,
       user_metadata: { username: ownerUsername },

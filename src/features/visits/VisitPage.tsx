@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Button,
   Input,
   Table,
   Badge,
-  Skeleton,
+  LoadingSpinner,
   Dialog,
   useToast,
 } from "../../components/ui";
@@ -13,6 +13,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { Drug, PrescriptionItem } from "../drugs/types";
 import { supabase } from "../../lib/supabase";
 import { formatNaira } from "../../lib/formatters";
+import { useDrugStockStatus } from "../pharmacy/usePharmacy";
 
 export const VisitPage = ({
   visitId,
@@ -61,6 +62,13 @@ export const VisitPage = ({
   const [drugSearch, setDrugSearch] = useState("");
   const [allDrugs, setAllDrugs] = useState<Drug[]>([]);
   const [filteredDrugs, setFilteredDrugs] = useState<Drug[]>([]);
+
+  // Stock status for prescribed drugs (doctor-facing: status only, no quantities or costs)
+  const prescribedDrugIds = useMemo(
+    () => [...new Set(prescriptionsForm.map((p) => p.drug_id))],
+    [prescriptionsForm],
+  );
+  const { data: stockStatus } = useDrugStockStatus(prescribedDrugIds);
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [removingChargeId, setRemovingChargeId] = useState<string | null>(null);
@@ -74,21 +82,35 @@ export const VisitPage = ({
   const [allServices, setAllServices] = useState<any[]>([]);
   const [visitCharges, setVisitCharges] = useState<any[]>([]);
 
-  // Load drug catalog for search
+  // Load drug catalog for search — only drugs with available stock (non-expired batches with remaining qty)
   useEffect(() => {
     const loadDrugs = async () => {
+      const today = new Date().toISOString().slice(0, 10);
       const { data, error } = await supabase
         .from("drugs")
-        .select("*")
-        .eq("is_active", true);
+        .select(
+          `*,
+          stock_batches!inner(id, quantity_remaining, expiry_date)`
+        )
+        .eq("is_active", true)
+        .gt("stock_batches.quantity_remaining", 0)
+        .gt("stock_batches.expiry_date", today);
       if (error) {
         addToast(`Failed to load drug catalog: ${error.message}`, "error");
         return;
       }
       if (data) {
-        const drugs = data as Drug[];
-        setAllDrugs(drugs);
-        setFilteredDrugs(drugs);
+        // Dedup drugs (a drug can have multiple batches)
+        const seen = new Set<string>();
+        const drugs = (data as any[])
+          .filter((d) => {
+            if (seen.has(d.id)) return false;
+            seen.add(d.id);
+            return true;
+          })
+          .map((d) => ({ ...d, stock_batches: undefined }));
+        setAllDrugs(drugs as Drug[]);
+        setFilteredDrugs(drugs as Drug[]);
       }
     };
     loadDrugs();
@@ -585,8 +607,7 @@ export const VisitPage = ({
   if (isLoading)
     return (
       <div className="p-8 space-y-6">
-        <Skeleton className="h-12 w-1/3" />
-        <Skeleton className="h-64 w-full" />
+        <LoadingSpinner />
       </div>
     );
   if (!visit) return <div className="p-8 text-center">Visit not found.</div>;
@@ -615,8 +636,16 @@ export const VisitPage = ({
               visit.status === "completed"
                 ? "success"
                 : visit.status === "cancelled"
-                  ? "neutral"
+                  ? "error"
                   : "neutral"
+            }
+            style={
+              visit.status === "in_consultation"
+                ? { backgroundColor: "#5500FF", color: "#FFFFFF" }
+                : visit.status === "waiting_triage" ||
+                  visit.status === "waiting_doctor"
+                  ? { backgroundColor: "#fef3c7", color: "#854d0e" }
+                  : undefined
             }
           >
             {visit.status.replace("_", " ")}
@@ -887,7 +916,25 @@ export const VisitPage = ({
                     >
                       <div className="font-medium">{d.name}</div>
                       <div className="text-xs text-muted-foreground">
-                        {d.strength} · {d.form} · {formatNaira((d as any).unit_price_naira ?? 0)}
+                        {d.strength} · {d.form}
+                      </div>
+                      <div className="text-xs">
+                        <Badge
+                          variant={
+                            stockStatus?.find((s: any) => s.drug_id === d.id)?.status === 'out'
+                              ? 'error'
+                              : stockStatus?.find((s: any) => s.drug_id === d.id)?.status === 'low'
+                              ? 'warning'
+                              : 'success'
+                          }
+                          className="leading-none"
+                        >
+                          {stockStatus?.find((s: any) => s.drug_id === d.id)?.status === 'out'
+                            ? 'Out of stock'
+                            : stockStatus?.find((s: any) => s.drug_id === d.id)?.status === 'low'
+                            ? 'Low stock'
+                            : 'In stock'}
+                        </Badge>
                       </div>
                     </button>
                   ))}
@@ -901,6 +948,12 @@ export const VisitPage = ({
                     (d) => d.name.toLowerCase() === drugSearch.toLowerCase(),
                   ) || filteredDrugs[0];
                 if (!drug) return;
+                // Block adding out-of-stock drugs (stock status only; no quantities visible to doctor)
+                const status = stockStatus?.find((s: any) => s.drug_id === drug.id)?.status;
+                if (status === 'out') {
+                  addToast(`Cannot prescribe "${drug.name}": it is out of stock.`, 'error');
+                  return;
+                }
                 setPrescriptionsForm([
                   ...prescriptionsForm,
                   {
@@ -937,9 +990,27 @@ export const VisitPage = ({
                       className="p-3 border rounded-control bg-background flex flex-col md:flex-row md:items-center gap-3"
                     >
                       <div className="w-full md:w-48 flex flex-col gap-1">
-                        <span className="text-sm font-medium text-foreground">
-                          {drug?.name || "Unknown"}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-medium text-foreground">
+                            {drug?.name || "Unknown"}
+                          </span>
+                          <Badge
+                            variant={
+                              stockStatus?.find((s: any) => s.drug_id === item.drug_id)?.status === 'out'
+                                ? 'error'
+                                : stockStatus?.find((s: any) => s.drug_id === item.drug_id)?.status === 'low'
+                                ? 'warning'
+                                : 'success'
+                            }
+                            className="leading-none"
+                          >
+                            {stockStatus?.find((s: any) => s.drug_id === item.drug_id)?.status === 'out'
+                              ? 'Out of stock'
+                              : stockStatus?.find((s: any) => s.drug_id === item.drug_id)?.status === 'low'
+                              ? 'Low stock'
+                              : 'In stock'}
+                          </Badge>
+                        </div>
                         <span className="text-xs text-muted-foreground">
                           {drug?.strength || ""} · {drug?.form || ""}
                         </span>
@@ -988,6 +1059,9 @@ export const VisitPage = ({
                         <Input
                           label="Qty"
                           type="number"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          min="1"
                           className="w-full"
                           value={String(item.quantity)}
                           onChange={(e) =>
@@ -996,12 +1070,24 @@ export const VisitPage = ({
                                 i === idx
                                   ? {
                                       ...p,
-                                      quantity: parseInt(e.target.value) || 1,
+                                      quantity:
+                                        parseInt(e.target.value.replace(/\D/g, "")) || 1,
                                     }
                                   : p,
                               ),
                             )
                           }
+                          onPaste={(e) => {
+                            e.preventDefault();
+                            const text = e.clipboardData?.getData("text") || "";
+                            const digits = text.replace(/\D/g, "");
+                            if (!digits) return;
+                            setPrescriptionsForm(
+                              prescriptionsForm.map((p, i) =>
+                                i === idx ? { ...p, quantity: parseInt(digits) || 1 } : p
+                              )
+                            );
+                          }}
                         />
                         <div className="md:flex-none flex items-end">
                           <Button

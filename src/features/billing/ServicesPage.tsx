@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Input, Table, Badge, Dialog, useToast } from '../../components/ui';
+import { Button, Input, Table, Badge, Dialog, LoadingSpinner, useToast } from '../../components/ui';
 import {
   useServices,
   useCreateService,
@@ -84,10 +84,7 @@ export const ServicesPage = () => {
   if (isLoading) {
     return (
       <div className="p-8 space-y-6">
-        <div className="flex flex-col space-y-2">
-          <div className="h-8 w-64 bg-muted animate-pulse rounded" />
-          <div className="h-6 w-32 bg-muted animate-pulse rounded" />
-        </div>
+        <LoadingSpinner />
       </div>
     );
   }
@@ -106,9 +103,7 @@ export const ServicesPage = () => {
         <Button onClick={() => setIsAddOpen(true)}>Add Service</Button>
       </div>
 
-      {isLoading ? (
-        <div className="h-64 w-full bg-muted animate-pulse rounded-lg" />
-      ) : list.length === 0 ? (
+      {list.length === 0 ? (
         <EmptyStateInline title="No services" description="Add your first service." />
       ) : (
         <Table

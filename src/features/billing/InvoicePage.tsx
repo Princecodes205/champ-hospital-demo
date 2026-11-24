@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Input, Table, Badge, Dialog, useToast } from '../../components/ui';
+import { Button, Input, Table, Badge, Dialog, LoadingSpinner, useToast } from '../../components/ui';
 import { useInvoice } from './useInvoices';
 import {
   useRecordPayment,
@@ -56,11 +56,7 @@ export const InvoicePage = ({ invoiceId }: { invoiceId: string }) => {
   if (isLoading) {
     return (
       <div className="p-4 md:p-8 space-y-6">
-        <div className="flex flex-col space-y-2">
-          <div className="h-8 w-64 bg-muted animate-pulse rounded" />
-          <div className="h-6 w-32 bg-muted animate-pulse rounded" />
-        </div>
-        <div className="h-64 w-full bg-muted animate-pulse rounded-lg" />
+        <LoadingSpinner />
       </div>
     );
   }

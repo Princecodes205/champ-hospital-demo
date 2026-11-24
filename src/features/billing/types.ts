@@ -105,8 +105,8 @@ export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
   void: 'Void',
 };
 
-export const INVOICE_STATUS_VARIANT: Record<InvoiceStatus, 'neutral' | 'success' | 'error'> = {
-  unpaid: 'neutral',
+export const INVOICE_STATUS_VARIANT: Record<InvoiceStatus, 'neutral' | 'success' | 'error' | 'warning'> = {
+  unpaid: 'warning',
   paid: 'success',
   void: 'error',
 };

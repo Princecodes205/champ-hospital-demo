@@ -5,6 +5,7 @@ import {
   Button,
   Input,
   EmptyState,
+  LoadingSpinner,
 } from '../../../components/ui';
 import { useStockOverview } from '../usePharmacy';
 import type { StockStatus } from '../types';
@@ -19,7 +20,7 @@ export const StockListPage = () => {
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const PAGE_SIZE = 25;
-  const { data: rows = [], isLoading } = useStockOverview(search, statusFilter, page, PAGE_SIZE);
+  const { data: rows = [], isLoading, error } = useStockOverview(search, statusFilter, page, PAGE_SIZE);
 
   // Count pages optimistically (RPC returns up to page_size rows; if we got a full page,
   // assume there may be more — the UI shows Next only when a full page came back).
@@ -110,20 +111,10 @@ export const StockListPage = () => {
       </div>
 
       {isLoading ? (
-        <div className="space-y-3">
-          {[...Array(5)].map((_, i) => (
-            <div key={i} className="border rounded-lg p-4 space-y-4">
-              <div className="grid grid-cols-7 gap-4 py-2 border-b last:border-0">
-                <div className="h-4 w-3/4 bg-muted animate-pulse rounded" />
-                <div className="h-4 w-1/2 bg-muted animate-pulse rounded" />
-                <div className="h-4 w-1/3 bg-muted animate-pulse rounded" />
-                <div className="h-4 w-1/4 bg-muted animate-pulse rounded" />
-                <div className="h-4 w-1/5 bg-muted animate-pulse rounded" />
-                <div className="h-4 w-1/4 bg-muted animate-pulse rounded" />
-                <div className="h-4 w-1/4 bg-muted animate-pulse rounded" />
-              </div>
-            </div>
-          ))}
+        <LoadingSpinner />
+      ) : error ? (
+        <div className="p-4 border border-destructive/30 bg-destructive/5 rounded-card text-destructive text-sm">
+          <strong>Error loading stock:</strong> {error.message}
         </div>
       ) : (rows?.length ?? 0) === 0 ? (
         <EmptyState
@@ -146,7 +137,6 @@ export const StockListPage = () => {
             { header: 'Strength', accessor: 'strength' },
             { header: 'Form', accessor: 'form' },
             { header: 'On hand', accessor: 'on_hand' },
-            { header: 'Reorder level', accessor: 'reorder_level' },
             { header: 'Status', accessor: 'status' },
             { header: 'Nearest expiry', accessor: 'nearest_expiry' },
           ]}
@@ -165,7 +155,6 @@ export const StockListPage = () => {
               strength: row.strength,
               form: row.form,
               on_hand: String(row.on_hand),
-              reorder_level: String(row.reorder_level),
               status: (
                 <Badge variant={variantFor(status)}>
                   {status === 'out' ? 'Out of stock' : status === 'low' ? 'Low stock' : 'In stock'}
