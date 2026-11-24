@@ -1,50 +1,98 @@
 import React, { useState } from 'react';
+import {
+  Clock,
+  FileText,
+  LogOut,
+  Package,
+  Settings,
+  Truck,
+  Users,
+  ClipboardList,
+  LayoutDashboard,
+} from 'lucide-react';
 import { Button } from '../ui/Button';
+
+const ICONS: Record<string, React.ElementType> = {
+  Overview: LayoutDashboard,
+  Staff: Users,
+  Queue: Clock,
+  Patients: Users,
+  Invoices: FileText,
+  Services: Truck,
+  Settings: Settings,
+  Dispensing: ClipboardList,
+  Stock: Package,
+  'Receive stock': Truck,
+};
 
 interface NavItemProps {
   label: string;
-  icon: any;
   href: string;
   active?: boolean;
   onClick?: () => void;
 }
 
-const NavItem = ({ label, icon: _Icon, href, active, onClick }: NavItemProps) => (
-  <a
-    href={href}
-    onClick={(e) => {
-      e.preventDefault();
-      window.history.pushState({}, '', href);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      if (onClick) onClick();
-    }}
-    className={`
-      flex items-center gap-3 px-3 py-2 rounded-control text-sm font-medium transition-colors
-      ${active ? 'bg-primary text-primary-foreground' : 'text-foreground/70 hover:bg-muted hover:text-foreground'}
-    `}
-  >
-    <div className="w-4 h-4 bg-current opacity-50 rounded-sm" />
-    <span>{label}</span>
-  </a>
-);
+const NAV_ICON_STROKE = 1.5;
+
+const NavItem = ({ label, href, active, onClick }: NavItemProps) => {
+  const Icon = ICONS[label];
+
+  return (
+    <a
+      href={href}
+      onClick={(e) => {
+        e.preventDefault();
+        window.history.pushState({}, '', href);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        if (onClick) onClick();
+      }}
+      className={`
+        flex items-center gap-3 px-3 py-2 rounded-control text-sm font-medium transition-colors
+        ${active ? 'bg-primary text-primary-foreground' : 'text-foreground/70 hover:bg-muted hover:text-foreground'}
+      `}
+    >
+      {Icon ? (
+        <Icon
+          strokeWidth={NAV_ICON_STROKE}
+          className="w-4 h-4 shrink-0 opacity-70"
+          style={{ opacity: active ? 1 : 0.7 }}
+        />
+      ) : (
+        <div className="w-4 h-4 shrink-0" />
+      )}
+      <span>{label}</span>
+    </a>
+  );
+};
 
 export const AppShell = ({ children, user, onSignOut, isSigningOut }: { children: React.ReactNode, user: any, onSignOut: () => void, isSigningOut?: boolean }) => {
   const currentPath = window.location.pathname;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const navLinks = user.role === 'owner' ? [
-    { label: 'Overview', href: '/overview' },
-    { label: 'Staff', href: '/staff' },
-    { label: 'Queue', href: '/queue' },
-    { label: 'Patients', href: '/patients' },
-    { label: 'Invoices', href: '/invoices' },
-    { label: 'Services', href: '/services' },
-    { label: 'Settings', href: '/settings' },
-  ] : [
+  const baseLinks = [
     { label: 'Queue', href: '/queue' },
     { label: 'Patients', href: '/patients' },
     { label: 'Invoices', href: '/invoices' },
   ];
+
+  const pharmacistLinks = [
+    { label: 'Dispensing', href: '/pharmacy' },
+    { label: 'Stock', href: '/pharmacy/stock' },
+    { label: 'Receive stock', href: '/pharmacy/receive' },
+  ];
+
+  const navLinks = user.role === 'owner'
+    ? [
+        { label: 'Overview', href: '/overview' },
+        { label: 'Staff', href: '/staff' },
+        ...baseLinks,
+        { label: 'Services', href: '/services' },
+        { label: 'Settings', href: '/settings' },
+        { label: 'Stock', href: '/pharmacy/stock' },
+      ]
+    : user.role === 'pharmacist'
+    ? pharmacistLinks
+    : baseLinks;
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden relative">
@@ -57,7 +105,7 @@ export const AppShell = ({ children, user, onSignOut, isSigningOut }: { children
 
         <nav className="flex-1 flex flex-col gap-1">
           {navLinks.map(link => (
-            <NavItem key={link.href} label={link.label} icon={null} href={link.href} active={currentPath === link.href} />
+            <NavItem key={link.href} label={link.label} href={link.href} active={currentPath === link.href} />
           ))}
         </nav>
 
@@ -72,7 +120,7 @@ export const AppShell = ({ children, user, onSignOut, isSigningOut }: { children
             </div>
           </div>
           <Button variant="ghost" className="w-full justify-start gap-3 text-sm" onClick={onSignOut} isLoading={isSigningOut} disabled={isSigningOut}>
-            <div className="w-4 h-4 bg-foreground/20 rounded-sm" />
+            <LogOut strokeWidth={NAV_ICON_STROKE} className="w-4 h-4 shrink-0" style={{ opacity: 0.7 }} />
             Sign Out
           </Button>
         </div>
@@ -104,7 +152,6 @@ export const AppShell = ({ children, user, onSignOut, isSigningOut }: { children
               <NavItem
                 key={link.href}
                 label={link.label}
-                icon={null}
                 href={link.href}
                 active={currentPath === link.href}
                 onClick={() => setIsMobileMenuOpen(false)}
@@ -123,7 +170,7 @@ export const AppShell = ({ children, user, onSignOut, isSigningOut }: { children
               </div>
             </div>
             <Button variant="ghost" className="w-full justify-start gap-3 text-sm" onClick={onSignOut}>
-              <div className="w-4 h-4 bg-foreground/20 rounded-sm" />
+              <LogOut strokeWidth={NAV_ICON_STROKE} className="w-4 h-4 shrink-0" style={{ opacity: 0.7 }} />
               Sign Out
             </Button>
           </div>
