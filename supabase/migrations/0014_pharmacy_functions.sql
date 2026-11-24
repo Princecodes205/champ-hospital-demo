@@ -123,6 +123,7 @@ BEGIN
       WHERE idempotency_key = p_idempotency_key;
       RETURN;
   END;
+END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 -- ---------------------------------------------------------------------------
