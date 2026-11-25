@@ -33,6 +33,7 @@ export const VisitPage = ({
     consultation,
     prescriptions,
     completeVisit,
+    savePrescriptions,
   } = useVisit(visitId);
 
   const queryClient = useQueryClient();
@@ -351,168 +352,39 @@ export const VisitPage = ({
       }
 
       // 1. Insert or update the consultation
-      const { error: consultError } = await supabase.from("consultations").upsert({
-        visit_id: visitId,
-        history: consultForm.history || "",
-        examination: consultForm.examination || "",
-        diagnosis: consultForm.diagnosis || "",
-        plan: consultForm.plan || "",
-        doctor_id: userId,
-        updated_at: new Date().toISOString(),
-      });
+      const { data: consultData, error: consultError, count: consultCount } =
+        await supabase
+          .from("consultations")
+          .upsert({
+            visit_id: visitId,
+            history: consultForm.history || "",
+            examination: consultForm.examination || "",
+            diagnosis: consultForm.diagnosis || "",
+            plan: consultForm.plan || "",
+            doctor_id: userId,
+            updated_at: new Date().toISOString(),
+          })
+          .select();
+      // eslint-disable-next-line no-console
+      console.log("Upsert consultations response:", { data: consultData, error: consultError, count: consultCount });
       if (consultError) throw consultError;
 
-      // 2. Insert prescription items and capture their IDs (for invoice cross-reference)
-      const prescriptionItemIds: Record<string, string> = {};
-      if (prescriptionsForm.length > 0) {
-        const prescriptionRows = prescriptionsForm.map((p) => ({
-          visit_id: visitId,
-          drug_id: p.drug_id,
-          dose: p.dose || "",
-          frequency: p.frequency || "",
-          duration: p.duration || "",
-          quantity: p.quantity || 1,
-          instructions: p.instructions || "",
-        }));
-        const { data: insertedPrescriptions, error: presError } = await supabase
-          .from("prescription_items")
-          .insert(prescriptionRows)
-          .select("id, drug_id");
-        if (presError) throw presError;
+      // Invoice + invoice items + prescriptions are all created server-side inside
+      // complete_visit. Do NOT create them here — that caused duplicates and a
+      // mismatch between prescriptions, the pharmacy queue, and the invoice.
+      // Just record the consultation, then let complete_visit handle the rest.
 
-        insertedPrescriptions?.forEach((pi) => {
-          prescriptionItemIds[pi.drug_id] = pi.id;
-        });
+      // Guard: warn if no prescriptions were added (they won't be saved).
+      if (prescriptionsForm.length === 0) {
+        addToast("No prescriptions were added. Visit will complete without any drugs.", "info");
       }
 
-      // 3. Find or create the invoice for this visit
-      let invoiceId: string;
-      const { data: existingInvoice, error: invFetchError } = await supabase
-        .from("invoices")
-        .select("id")
-        .eq("visit_id", visitId)
-        .maybeSingle();
+      // Debug: log what's being sent to the RPC.
+      // eslint-disable-next-line no-console
+      console.log("Complete visit — prescriptions being sent:", prescriptionsForm);
 
-      if (invFetchError) throw invFetchError;
-
-      if (existingInvoice?.id) {
-        invoiceId = existingInvoice.id;
-        // Clear existing items to avoid duplicates on retry
-        await supabase.from("invoice_items").delete().eq("invoice_id", invoiceId);
-      } else {
-        // Get the active visit fee service
-        const { data: feeService } = await supabase
-          .from("services")
-          .select("unit_price_kobo")
-          .eq("is_visit_fee", true)
-          .eq("is_active", true)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .single();
-
-        const visitFee = feeService?.unit_price_kobo || 0;
-
-        // Create invoice number client-side
-        const invoiceNumber = `INV-${Math.floor(100000 + Math.random() * 900000)}`;
-
-        const { data: newInvoice, error: invError } = await supabase
-          .from("invoices")
-          .insert({
-            patient_id: (visit as any)?.patient_id,
-            visit_id: visitId,
-            invoice_number: invoiceNumber,
-            status: "unpaid",
-            subtotal_kobo: visitFee,
-            discount_kobo: 0,
-            total_kobo: visitFee,
-            amount_paid_kobo: 0,
-            created_by: userId,
-          })
-          .select("id")
-          .single();
-
-        if (invError) throw invError;
-        invoiceId = newInvoice.id;
-
-        // Add consultation fee line item
-        if (visitFee > 0) {
-          const { error: itemError } = await supabase.from("invoice_items").insert({
-            invoice_id: invoiceId,
-            description: "Consultation fee",
-            quantity: 1,
-            unit_price_kobo: visitFee,
-            line_total_kobo: visitFee,
-            source: "visit_fee",
-          });
-          if (itemError) throw itemError;
-        }
-      }
-
-      // 4. Fetch fresh visit charges from database (not local state)
-      const { data: charges } = await supabase
-        .from("visit_charges")
-        .select("*, services(name)")
-        .eq("visit_id", visitId);
-
-      if (charges && charges.length > 0) {
-        const chargeRows = charges.map((c: any) => ({
-          invoice_id: invoiceId,
-          description: c.services?.name || "Service Charge",
-          quantity: c.quantity || 1,
-          unit_price_kobo: c.unit_price_kobo || 0,
-          line_total_kobo: (c.quantity || 1) * (c.unit_price_kobo || 0),
-          source: "service",
-        }));
-        const { error: chargeError } = await supabase
-          .from("invoice_items")
-          .insert(chargeRows);
-        if (chargeError) throw chargeError;
-      }
-
-      // 5. Add prescribed drugs as invoice line items (snapshot price from drug catalog)
-      for (const p of prescriptionsForm) {
-        const { data: drug } = await supabase
-          .from("drugs")
-          .select("name, unit_price_kobo, strength")
-          .eq("id", p.drug_id)
-          .single();
-
-        if (drug) {
-          const qty = p.quantity || 1;
-          const unitPrice = (drug as any).unit_price_kobo || 0;
-          const description = `${drug.name}${drug.strength ? ` ${drug.strength}` : ""}`;
-
-          const { error: drugItemError } = await supabase.from("invoice_items").insert({
-            invoice_id: invoiceId,
-            description,
-            quantity: qty,
-            unit_price_kobo: unitPrice,
-            line_total_kobo: qty * unitPrice,
-            source: "drug",
-            prescription_item_id: prescriptionItemIds[p.drug_id] || null,
-          });
-          if (drugItemError) throw drugItemError;
-        }
-      }
-
-      // 6. Recompute invoice totals from all line items
-      const { data: allItems } = await supabase
-        .from("invoice_items")
-        .select("line_total_kobo")
-        .eq("invoice_id", invoiceId);
-
-      const subtotal = allItems?.reduce((sum, item) => sum + (item.line_total_kobo || 0), 0) || 0;
-
-      await supabase
-        .from("invoices")
-        .update({
-          subtotal_kobo: subtotal,
-          total_kobo: subtotal,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", invoiceId);
-
-      // 7. Mark the visit as completed via RPC, then refresh data immediately
+      // 7. Mark the visit as completed via RPC (creates invoice, invoice items,
+      // and prescription items server-side, idempotently).
       await completeVisit({
         history: consultForm.history || "",
         examination: consultForm.examination || "",
@@ -977,7 +849,7 @@ export const VisitPage = ({
                   const drug = catalog.find((d) => d.id === item.drug_id);
                   return (
                     <div
-                      key={item.drug_id || idx}
+                      key={idx}
                       className="p-3 border rounded-control bg-background flex flex-col md:flex-row md:items-center gap-3"
                     >
                       <div className="w-full md:w-48 flex flex-col gap-1">
@@ -1101,6 +973,37 @@ export const VisitPage = ({
               </div>
             )}
           </div>
+
+          {/* Save Prescriptions Draft — saves prescriptions without completing the visit */}
+          {visit.status !== "completed" && visit.status !== "cancelled" && (
+            <div className="flex justify-end">
+              <Button
+                onClick={async () => {
+                  // eslint-disable-next-line no-console
+                  console.log("Save draft — prescriptionsForm:", prescriptionsForm);
+                  if (prescriptionsForm.length === 0) {
+                    addToast("No prescriptions to save.", "info");
+                    return;
+                  }
+                  try {
+                    await savePrescriptions(prescriptionsForm);
+                    addToast("Prescriptions saved.", "success");
+                    // Refresh the prescriptions list so the UI shows what's in the DB.
+                    await queryClient.invalidateQueries({ queryKey: ['visit-prescriptions', visitId] });
+                  } catch (err: any) {
+                    console.error("Save draft failed:", err);
+                    addToast(`Failed to save prescriptions: ${err.message}`, "error");
+                  }
+                }}
+                isLoading={isSaving}
+                disabled={prescriptionsForm.length === 0 || isSaving}
+                variant="primary"
+                size="sm"
+              >
+                Save Prescriptions Draft
+              </Button>
+            </div>
+          )}
         </div>
       </section>
 

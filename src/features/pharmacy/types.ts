@@ -108,7 +108,7 @@ export const prescriptionItemInQueueSchema = z.object({
   form: z.string(),
   dose: z.string(),
   frequency: z.string(),
-  duration: z.string(),
+  duration: z.string().optional(),
   quantity: z.number().int(),
   instructions: z.string(),
   dispensed: z.boolean(),

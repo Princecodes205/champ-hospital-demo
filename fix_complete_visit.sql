@@ -1,4 +1,5 @@
 DROP FUNCTION IF EXISTS complete_visit(uuid, text, text, text, text, uuid, jsonb);
+DROP FUNCTION IF EXISTS complete_visit(uuid, text, text, text, text, uuid, text);
 
 CREATE OR REPLACE FUNCTION complete_visit(
     p_visit_id UUID,
@@ -32,6 +33,17 @@ BEGIN
 
     SELECT * INTO v_existing_invoice FROM invoices WHERE visit_id = p_visit_id;
 
+    -- Normalize p_prescriptions BEFORE the IF NOT FOUND block so prescriptions
+    -- are always processed, even if an invoice already exists for this visit.
+    -- The frontend sends JSON.stringify(...) so p_prescriptions arrives as a
+    -- jsonb STRING (not a jsonb array). Casting jsonb->text->jsonb parses the
+    -- inner content into a real array.
+    v_prescriptions := CASE
+        WHEN jsonb_typeof(p_prescriptions) = 'array' THEN p_prescriptions
+        WHEN jsonb_typeof(p_prescriptions) = 'string' THEN p_prescriptions::text::jsonb
+        ELSE '[]'::jsonb
+    END;
+
     IF NOT FOUND THEN
         SELECT * INTO v_visit_fee FROM services WHERE is_visit_fee = true AND is_active = true LIMIT 1;
 
@@ -55,27 +67,23 @@ BEGIN
             v_subtotal := v_subtotal + (charge.quantity * charge.unit_price_kobo);
         END LOOP;
 
-        -- Normalize p_prescriptions: array or double-encoded string -> jsonb array
-        v_prescriptions := CASE
-            WHEN jsonb_typeof(p_prescriptions) = 'array' THEN p_prescriptions
-            WHEN jsonb_typeof(p_prescriptions) = 'string' THEN p_prescriptions::jsonb
-            ELSE '[]'::jsonb
-        END;
+        -- Only iterate if the result is actually an array (guard against scalars)
+        IF jsonb_typeof(v_prescriptions) = 'array' THEN
+            FOR item IN SELECT * FROM jsonb_array_elements(v_prescriptions) LOOP
+                DECLARE
+                    v_drug_id TEXT := item->>'drug_id';
+                    v_qty INTEGER := (item->>'quantity')::INTEGER;
+                    v_unit_price INTEGER := 0;
+                    v_drug_name TEXT := '';
+                BEGIN
+                    SELECT name, unit_price_kobo INTO v_drug_name, v_unit_price FROM drugs WHERE id = v_drug_id::UUID;
 
-        FOR item IN SELECT * FROM jsonb_array_elements(v_prescriptions) LOOP
-            DECLARE
-                v_drug_id TEXT := item->>'drug_id';
-                v_qty INTEGER := (item->>'quantity')::INTEGER;
-                v_unit_price INTEGER := 0;
-                v_drug_name TEXT := '';
-            BEGIN
-                SELECT name, unit_price_kobo INTO v_drug_name, v_unit_price FROM drugs WHERE id = v_drug_id::UUID;
-
-                INSERT INTO invoice_items (invoice_id, description, quantity, unit_price_kobo, line_total_kobo, source, prescription_item_id)
-                VALUES (v_invoice_id, v_drug_name || COALESCE(' ' || item->>'strength', ''), v_qty, v_unit_price, v_qty * v_unit_price, 'drug', (item->>'drug_id')::UUID);
-                v_subtotal := v_subtotal + (v_qty * v_unit_price);
-            END;
-        END LOOP;
+                    INSERT INTO invoice_items (invoice_id, description, quantity, unit_price_kobo, line_total_kobo, source)
+                    VALUES (v_invoice_id, v_drug_name || COALESCE(' ' || item->>'strength', ''), v_qty, v_unit_price, v_qty * v_unit_price, 'drug');
+                    v_subtotal := v_subtotal + (v_qty * v_unit_price);
+                END;
+            END LOOP;
+        END IF;
 
         v_total := GREATEST(v_subtotal, 0);
         UPDATE invoices SET subtotal_kobo = v_subtotal, total_kobo = v_total, updated_at = now() WHERE id = v_invoice_id;
@@ -87,11 +95,33 @@ BEGIN
         history = EXCLUDED.history, examination = EXCLUDED.examination,
         diagnosis = EXCLUDED.diagnosis, plan = EXCLUDED.plan, updated_at = now();
 
-    FOR item IN SELECT * FROM jsonb_array_elements(v_prescriptions) LOOP
-        INSERT INTO prescription_items (visit_id, drug_id, dose, frequency, duration, quantity, instructions)
-        VALUES (p_visit_id, (item->>'drug_id')::UUID, item->>'dose', item->>'frequency', item->>'duration', (item->>'quantity')::INTEGER, item->>'instructions');
-    END LOOP;
+    -- Idempotent: skip prescription items that already exist for this visit
+    -- (prevents duplicates if complete_visit is re-run on the same visit).
+    IF jsonb_typeof(v_prescriptions) = 'array' THEN
+        FOR item IN SELECT * FROM jsonb_array_elements(v_prescriptions) LOOP
+            IF NOT EXISTS (
+                SELECT 1 FROM prescription_items
+                WHERE visit_id = p_visit_id
+                  AND drug_id = (item->>'drug_id')::UUID
+                  AND dose = item->>'dose'
+                  AND frequency = item->>'frequency'
+                  AND duration = COALESCE(item->>'duration', '')
+                  AND quantity = (item->>'quantity')::INTEGER
+                  AND instructions = item->>'instructions'
+            ) THEN
+                INSERT INTO prescription_items (visit_id, drug_id, dose, frequency, duration, quantity, instructions)
+                VALUES (p_visit_id, (item->>'drug_id')::UUID, item->>'dose', item->>'frequency', item->>'duration', (item->>'quantity')::INTEGER, item->>'instructions');
+            END IF;
+        END LOOP;
+    END IF;
 
-    UPDATE visits SET status = 'completed', completed_at = now(), updated_at = now() WHERE id = p_visit_id;
+    UPDATE visits
+    SET status = 'completed',
+        completed_at = now(),
+        updated_at = now(),
+        payment_status = 'unpaid'
+    WHERE id = p_visit_id;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+NOTIFY pgrst, 'reload schema';

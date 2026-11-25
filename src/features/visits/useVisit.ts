@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import { useRealtimeResource } from '../../lib/useRealtimeResource';
 import type { Visit } from './types';
+import type { PrescriptionItem } from '../drugs/types';
 
 export const useVisit = (visitId: string) => {
   const queryClient = useQueryClient();
@@ -50,12 +51,11 @@ export const useVisit = (visitId: string) => {
   const { data: prescriptions, isLoading: presLoading } = useQuery({
     queryKey: ['visit-prescriptions', visitId],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from('prescription_items')
-        .select('*, drugs(*)')
-        .eq('visit_id', visitId);
+      const { data, error } = await supabase.rpc('get_prescriptions_for_visit', {
+        p_visit_id: visitId,
+      });
       if (error) throw error;
-      return data;
+      return (data ?? []) as PrescriptionItem[];
     },
     enabled: !!visit,
   });
@@ -134,7 +134,7 @@ export const useVisit = (visitId: string) => {
 
   const completeVisitMutation = useMutation({
     mutationFn: async (consultationData: any) => {
-      const { error } = await supabase.rpc('complete_visit', {
+      const { data, error, count } = await supabase.rpc('complete_visit', {
         p_visit_id: visitId,
         p_history: consultationData.history,
         p_examination: consultationData.examination,
@@ -143,12 +143,29 @@ export const useVisit = (visitId: string) => {
         p_doctor_id: consultationData.doctor_id,
         p_prescriptions: JSON.stringify(consultationData.prescriptions || []),
       });
+      // eslint-disable-next-line no-console
+      console.log('complete_visit response:', { data, error, count });
       if (error) throw error;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['visit', visitId] });
       queryClient.invalidateQueries({ queryKey: ['visits', 'queue'] });
       queryClient.invalidateQueries({ queryKey: ['visit-consultation', visitId] });
+      queryClient.invalidateQueries({ queryKey: ['visit-prescriptions', visitId] });
+    },
+  });
+
+  const savePrescriptionsMutation = useMutation({
+    mutationFn: async (items: PrescriptionItem[]) => {
+      const { data, error, count } = await supabase.rpc('save_prescriptions_draft', {
+        p_visit_id: visitId,
+        p_prescriptions: JSON.stringify(items || []),
+      });
+      // eslint-disable-next-line no-console
+      console.log('save_prescriptions_draft response:', { data, error, count });
+      if (error) throw error;
+    },
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['visit-prescriptions', visitId] });
     },
   });
@@ -181,7 +198,8 @@ export const useVisit = (visitId: string) => {
     beginConsultation: startConsultationMutation.mutateAsync,
     completeVisit: completeVisitMutation.mutateAsync,
     cancelVisit: cancelVisitMutation.mutateAsync,
-    isSaving: saveVitalsMutation.isPending || startConsultationMutation.isPending || completeVisitMutation.isPending || cancelVisitMutation.isPending,
+    savePrescriptions: savePrescriptionsMutation.mutateAsync,
+    isSaving: saveVitalsMutation.isPending || startConsultationMutation.isPending || completeVisitMutation.isPending || cancelVisitMutation.isPending || savePrescriptionsMutation.isPending,
   };
 
 };

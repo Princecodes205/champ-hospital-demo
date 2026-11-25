@@ -1,5 +1,4 @@
 {
-  "0": "UI Components & Pages",
   "1": "Billing Feature",
   "2": "Pharmacy Core Feature",
   "4": "Domain Model & Rules",
@@ -7,7 +6,6 @@
   "7": "App TypeScript Config",
   "8": "Node TypeScript Config",
   "11": "Brand Identity",
-  "13": "UI Icon System",
   "15": "Lint Configuration",
   "16": "Hero Image",
   "17": "Billing Database",

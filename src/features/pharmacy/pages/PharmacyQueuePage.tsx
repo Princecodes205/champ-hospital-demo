@@ -31,7 +31,10 @@ export const PharmacyQueuePage = ({
       if (tab === 'awaiting-payment') return item.payment_status === 'unpaid';
       if (tab === 'dispensed-today') return allDispensed && item.created_at.slice(0, 10) === today;
       return true;
-    });
+    })
+    // Most recent visit first (newest created_at at the top), so the
+    // most recently completed prescription is dispensed first.
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [queue, tab]);
 
   const formatWaitTime = (createdAt: string) => {
@@ -43,7 +46,9 @@ export const PharmacyQueuePage = ({
     if (diffMins < 1) return 'Just now';
     if (diffMins < 60) return `${diffMins} min`;
     const diffHours = Math.floor(diffMins / 60);
-    return `${diffHours} hour${diffHours > 1 ? 's' : ''}`;
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''}`;
+    // Over 24 hours: show the date instead of hours.
+    return created.toISOString().slice(0, 10);
   };
 
   const statusBadge = (status: string) => {
@@ -70,7 +75,7 @@ export const PharmacyQueuePage = ({
       <div key={i.prescription_item_id} className="text-xs text-foreground leading-none">
         {i.drug_name}{i.strength ? ` (${i.strength})` : ''}
         <div className="text-[10px] text-muted-foreground">
-          {i.dose} • {i.frequency} • {i.duration} • Qty {i.quantity}
+          {i.dose} • {i.frequency} • {i.duration || '—'} • Qty {i.quantity}
         </div>
       </div>
     ));

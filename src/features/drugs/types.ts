@@ -15,7 +15,7 @@ export const prescriptionItemSchema = z.object({
   drug_id: z.string(),
   dose: z.string().min(1, 'Dose is required'),
   frequency: z.string().min(1, 'Frequency is required'),
-  duration: z.string().min(1, 'Duration is required'),
+  duration: z.string().optional(),
   quantity: z.number().int().positive('Quantity must be a positive integer'),
   instructions: z.string().optional(),
 });

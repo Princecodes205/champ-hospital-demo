@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import {
   Table,
   Badge,
@@ -24,6 +24,9 @@ export const DispensePage = ({
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
   const [dispensingItemId, setDispensingItemId] = useState<string | null>(null);
   const [confirmAllOpen, setConfirmAllOpen] = useState(false);
+const [removingItemId, setRemovingItemId] = useState<string | null>(null);
+// Local items state so removals reflect immediately without waiting for a server round-trip.
+const [localItems, setLocalItems] = useState<PharmacyQueueItem['items']>(() => visit.items);
 
   const { data: batchesByDrug } = useQuery({
     queryKey: ['stock', 'batches-by-drug', visit.visit_id],
@@ -66,9 +69,14 @@ export const DispensePage = ({
 
   const useDispense = useDispenseItem();
 
+  // Sync local items with props when the parent refetches (e.g. after dispense).
+  useEffect(() => {
+    setLocalItems(visit.items);
+  }, [visit.items]);
+
   const items = useMemo(
     () =>
-      visit.items.map((item) => {
+      localItems.map((item) => {
         const batches = batchesForDrug(item.drug_id);
         const available = totalAvailableForDrug(item.drug_id);
         const alreadyDispensed = item.dispensed;
@@ -81,7 +89,7 @@ export const DispensePage = ({
           sufficient,
         };
       }),
-    [visit.items, batchesForDrug, totalAvailableForDrug],
+    [localItems, batchesForDrug, totalAvailableForDrug],
   );
 
   const allReady = items.some((i) => !i.alreadyDispensed && i.sufficient && visit.payment_status === 'paid');
@@ -100,6 +108,28 @@ export const DispensePage = ({
       addToast(err.message || 'Failed to dispense item.', 'error');
     } finally {
       setDispensingItemId(null);
+    }
+  };
+
+  const handleRemoveItem = async (prescriptionItemId: string, drugName: string) => {
+    // Optimistic: remove from local state immediately so the UI updates without waiting.
+    setLocalItems((prev) => prev.filter((i) => i.prescription_item_id !== prescriptionItemId));
+
+    setRemovingItemId(prescriptionItemId);
+    try {
+      const { error } = await supabase
+        .from('prescription_items')
+        .delete()
+        .eq('id', prescriptionItemId);
+      if (error) throw error;
+      addToast(`Removed ${drugName} from prescription.`, 'success');
+      queryClient.invalidateQueries({ queryKey: ['pharmacy', 'queue'] });
+    } catch (err: any) {
+      // Revert on failure.
+      setLocalItems(visit.items);
+      addToast(err.message || 'Failed to remove item.', 'error');
+    } finally {
+      setRemovingItemId(null);
     }
   };
 
@@ -234,7 +264,7 @@ export const DispensePage = ({
                   <div className="flex flex-col gap-1">
                     <span className="font-medium">{item.drug_name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {item.dose} {item.frequency} · {item.duration} · {item.instructions || '—'}
+                      {item.dose} {item.frequency} · {item.duration || '—'} · {item.instructions || '—'}
                     </span>
                   </div>
                 ),
@@ -264,20 +294,36 @@ export const DispensePage = ({
                   <span className="text-xs text-muted-foreground">Pending</span>
                 ),
                 action: (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleDispenseItem(item)}
-                    disabled={
-                      item.alreadyDispensed ||
-                      !item.sufficient ||
-                      visit.payment_status !== 'paid' ||
-                      isLoadingDispense
-                    }
-                    isLoading={dispensingItemId === item.prescription_item_id || pendingItemId === item.prescription_item_id}
-                  >
-                    {item.alreadyDispensed ? 'Done' : !item.sufficient ? 'Insufficient stock' : 'Dispense'}
-                  </Button>
+                  <div className="flex gap-1">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleDispenseItem(item)}
+                      disabled={
+                        item.alreadyDispensed ||
+                        !item.sufficient ||
+                        visit.payment_status !== 'paid' ||
+                        isLoadingDispense ||
+                        removingItemId === item.prescription_item_id
+                      }
+                      isLoading={dispensingItemId === item.prescription_item_id || pendingItemId === item.prescription_item_id}
+                    >
+                      {item.alreadyDispensed ? 'Done' : !item.sufficient ? 'Insufficient stock' : 'Dispense'}
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => handleRemoveItem(item.prescription_item_id, item.drug_name)}
+                      disabled={
+                        item.alreadyDispensed ||
+                        removingItemId === item.prescription_item_id ||
+                        isLoadingDispense
+                      }
+                      isLoading={removingItemId === item.prescription_item_id}
+                    >
+                      Remove
+                    </Button>
+                  </div>
                 ),
               };
             })}
