@@ -141,7 +141,7 @@ export const useVisit = (visitId: string) => {
         p_diagnosis: consultationData.diagnosis,
         p_plan: consultationData.plan,
         p_doctor_id: consultationData.doctor_id,
-        p_prescriptions: JSON.stringify(consultationData.prescriptions || []),
+        p_prescriptions: consultationData.prescriptions || [],
       });
       // eslint-disable-next-line no-console
       console.log('complete_visit response:', { data, error, count });
@@ -159,7 +159,7 @@ export const useVisit = (visitId: string) => {
     mutationFn: async (items: PrescriptionItem[]) => {
       const { data, error, count } = await supabase.rpc('save_prescriptions_draft', {
         p_visit_id: visitId,
-        p_prescriptions: JSON.stringify(items || []),
+        p_prescriptions: items || [],
       });
       // eslint-disable-next-line no-console
       console.log('save_prescriptions_draft response:', { data, error, count });

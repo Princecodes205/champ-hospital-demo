@@ -159,13 +159,11 @@ export const VisitPage = ({
         plan: consultation.plan || "",
       });
     }
-    // Load existing prescriptions into the form so a completed visit still
-    // displays the drugs prescribed. New (non-completed) visits start empty
-    // so the doctor adds drugs explicitly.
+    // Load existing prescriptions into the form so they persist across reloads.
+    // Applies to both draft (non-completed) and completed visits.
     if (
       prescriptions &&
-      prescriptionsForm.length === 0 &&
-      visit?.status === 'completed'
+      prescriptionsForm.length === 0
     ) {
       setPrescriptionsForm(
         prescriptions.map((p) => ({
@@ -243,15 +241,15 @@ export const VisitPage = ({
 
       // Optimistically add to local state so it appears immediately
       const service = allServices.find((s: any) => s.id === serviceId);
-      const unitPrice = service?.unit_price_kobo || 0;
+      const unitPrice = service?.unit_price_naira || 0;
       const optimisticCharge = {
         id: newCharge?.id || `temp-${Date.now()}`,
         visit_id: visitId,
         service_id: serviceId,
         service_name: service?.name || "Unknown Service",
         quantity: quantity,
-        unit_price_kobo: unitPrice,
-        line_total_kobo: unitPrice * quantity,
+        unit_price_naira: unitPrice,
+        line_total_naira: unitPrice * quantity,
         added_by: (window as any).userId,
         created_at: new Date().toISOString(),
       };
@@ -1028,15 +1026,15 @@ export const VisitPage = ({
               columns={[
                 { header: "Service", accessor: "service_name" },
                 { header: "Qty", accessor: "quantity" },
-                { header: "Unit Price", accessor: "unit_price_kobo" },
-                { header: "Total", accessor: "line_total_kobo" },
+                { header: "Unit Price", accessor: "unit_price_naira" },
+                { header: "Total", accessor: "line_total_naira" },
                 { header: "Action", accessor: "action" },
               ]}
               data={visitCharges.map((c: any) => ({
                 ...c,
-                unit_price_kobo: formatNaira(c.unit_price_kobo),
-                line_total_kobo: formatNaira(
-                  (c.quantity as number) * (c.unit_price_kobo as number),
+                unit_price_naira: formatNaira(c.unit_price_naira),
+                line_total_naira: formatNaira(
+                  (c.quantity as number) * (c.unit_price_naira as number),
                 ),
                 action: (
                   <Button
@@ -1086,7 +1084,7 @@ export const VisitPage = ({
               <option value="">Select a service</option>
               {allServices.map((s: any) => (
                 <option key={s.id} value={s.id as string}>
-                  {s.name} — {formatNaira(s.unit_price_kobo)}
+                  {s.name} — {formatNaira(s.unit_price_naira)}
                 </option>
               ))}
             </select>

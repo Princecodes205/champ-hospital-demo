@@ -12,10 +12,9 @@ export const useServices = () => {
         .order('is_visit_fee', { ascending: false })
         .order('name', { ascending: true });
       if (error) throw error;
-      // The live database still uses `unit_price_kobo` (migration 0010 has not been applied).
       return (data ?? []).map(s => ({
         ...s,
-        unit_price_naira: (s as any).unit_price_kobo,
+        unit_price_naira: (s as any).unit_price_naira ?? 0,
       })) as Service[];
     },
   });
@@ -34,7 +33,7 @@ export const useCreateService = () => {
         .from('services')
         .insert({
           name: service.name,
-          unit_price_kobo: service.unit_price_naira,
+          unit_price_naira: service.unit_price_naira,
           is_visit_fee: service.is_visit_fee,
         })
         .select()
@@ -63,10 +62,6 @@ export const useUpdateService = () => {
         .from('services')
         .update({
           ...updates,
-          ...(updates.unit_price_naira !== undefined
-            ? { unit_price_kobo: updates.unit_price_naira }
-            : {}),
-          unit_price_naira: undefined,
         })
         .eq('id', id)
         .select()
@@ -90,10 +85,9 @@ export const useVisitCharges = (visitId: string) => {
         .eq('visit_id', visitId)
         .order('created_at', { ascending: true });
       if (error) throw error;
-      // The live database still uses `unit_price_kobo` (migration 0010 has not been applied).
       return (data ?? []).map(c => ({
         ...c,
-        unit_price_naira: (c as any).unit_price_kobo,
+        unit_price_naira: (c as any).unit_price_naira ?? 0,
       })) as (VisitChargeRow & { services: { name: string } })[];
     },
     enabled: !!visitId,

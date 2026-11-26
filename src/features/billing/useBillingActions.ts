@@ -155,12 +155,13 @@ export const useBillingSummary = (fromDate: string, toDate: string) => {
         p_to_date: toDate,
       });
       if (error) throw error;
-      // The live database still uses `_kobo` column names (migration 0010 has not been applied).
-      // Map them to the `_naira` field names the UI types expect.
+      // The RPC function returns _naira column names (total_billed_naira, etc.)
+      // once fix_billing_columns_defensive.sql + fix_billing_functions.sql have been run
+      // on the live DB. Map directly to the field names the UI types expect.
       return (data as any[]).map(row => ({
-        total_billed_naira: row.total_billed_kobo,
-        total_collected_naira: row.total_collected_kobo,
-        total_outstanding_naira: row.total_outstanding_kobo,
+        total_billed_naira: row.total_billed_naira ?? 0,
+        total_collected_naira: row.total_collected_naira ?? 0,
+        total_outstanding_naira: row.total_outstanding_naira ?? 0,
         paid_invoices: row.paid_invoices,
         unpaid_invoices: row.unpaid_invoices,
         void_invoices: row.void_invoices,

@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "src/features/billing/InvoicesList.tsx": {
-    "mtime": 1795521155.7489936,
-    "seen": 1795532847.7571235,
-    "ast_hash": "415e8257ce05fdc7951d5305f31e06f3",
+    "mtime": 1795699704.8995266,
+    "seen": 1795700159.4686658,
+    "ast_hash": "e6d08b57bdf250f2ccf792b0751003ba",
     "semantic_hash": ""
   },
   "src/features/billing/ReceiptPage.tsx": {
@@ -174,16 +174,16 @@
     "semantic_hash": "283ae33f72a7b890b6aa057bdb0ec1e8"
   },
   "src/features/billing/useInvoices.ts": {
-    "mtime": 1794565245.968068,
-    "seen": 1794913690.2573817,
-    "ast_hash": "ed7bf2b2df836269f76e72addd858628",
-    "semantic_hash": "ed7bf2b2df836269f76e72addd858628"
+    "mtime": 1795699664.795505,
+    "seen": 1795700159.4705515,
+    "ast_hash": "ebd75c6c4f64473a059181713e463736",
+    "semantic_hash": ""
   },
   "src/features/billing/useServices.ts": {
-    "mtime": 1794564371.0665987,
-    "seen": 1794913690.257383,
-    "ast_hash": "211a6e740abcb3c0389effc36afd85a6",
-    "semantic_hash": "211a6e740abcb3c0389effc36afd85a6"
+    "mtime": 1795699598.7753212,
+    "seen": 1795700159.4705565,
+    "ast_hash": "29731b81327e0a31f001d5dd50988551",
+    "semantic_hash": ""
   },
   "src/features/common/NotFoundPage.tsx": {
     "mtime": 1794068534.516711,
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "src/features/visits/VisitPage.tsx": {
-    "mtime": 1795628192.5712843,
-    "seen": 1795628291.8895195,
-    "ast_hash": "6021c5f8f40cfd2462ac389b778e937b",
+    "mtime": 1795699531.420154,
+    "seen": 1795700159.4773748,
+    "ast_hash": "51a2e070e4d6db43f597a8afcd797aa0",
     "semantic_hash": ""
   },
   "src/features/visits/index.ts": {
@@ -324,8 +324,8 @@
     "semantic_hash": "ae0656937ac448d70bef1887fd5682c3"
   },
   "src/features/visits/useVisit.ts": {
-    "mtime": 1795628086.141702,
-    "seen": 1795628291.8904154,
+    "mtime": 1795698608.1378546,
+    "seen": 1795700159.477987,
     "ast_hash": "694c287f171148bebdbbf49d7136ca44",
     "semantic_hash": ""
   },

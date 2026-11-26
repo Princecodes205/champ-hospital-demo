@@ -89,13 +89,12 @@ export const InvoicesList = () => {
 
       const { data: services } = await supabase
         .from('services')
-        .select('id, name, unit_price_kobo, is_visit_fee')
+        .select('id, name, unit_price_naira, is_visit_fee')
         .eq('is_active', true);
 
       const visitFee = services?.find(s => s.is_visit_fee);
       let subtotal = 0;
 
-      // The live database still uses `_kobo` column names (migration 0010 has not been applied).
       const { data: invoice, error: invError } = await supabase
         .from('invoices')
         .insert({
@@ -104,10 +103,10 @@ export const InvoicesList = () => {
           invoice_number:
             'INV-' + String(Math.floor(100000 + Math.random() * 900000)).padStart(6, '0'),
           status: 'unpaid',
-          subtotal_kobo: 0,
-          discount_kobo: 0,
-          total_kobo: 0,
-          amount_paid_kobo: 0,
+          subtotal_naira: 0,
+          discount_naira: 0,
+          total_naira: 0,
+          amount_paid_naira: 0,
           created_by: (window as any).userId,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
@@ -123,28 +122,28 @@ export const InvoicesList = () => {
           invoice_id: invoice.id,
           description: visitFee.name,
           quantity: 1,
-          unit_price_kobo: visitFee.unit_price_kobo,
-          line_total_kobo: visitFee.unit_price_kobo,
+          unit_price_naira: visitFee.unit_price_naira,
+          line_total_naira: visitFee.unit_price_naira,
           source: 'visit_fee',
         });
-        subtotal += visitFee.unit_price_kobo;
+        subtotal += visitFee.unit_price_naira;
       }
 
       // Fetch visit charges for this visit.
       const { data: charges } = await supabase
         .from('visit_charges')
-        .select('*, services(name, unit_price_kobo)')
+        .select('*, services(name, unit_price_naira)')
         .eq('visit_id', visit.id);
       for (const c of charges ?? []) {
         const price =
-          (c as any).services?.unit_price_kobo ?? (c as any).unit_price_kobo ?? 0;
+          (c as any).services?.unit_price_naira ?? (c as any).unit_price_naira ?? 0;
         const lineTotal = price * (c.quantity || 1);
         items.push({
           invoice_id: invoice.id,
           description: (c as any).services?.name ?? 'Charge',
           quantity: c.quantity || 1,
-          unit_price_kobo: price,
-          line_total_kobo: lineTotal,
+          unit_price_naira: price,
+          line_total_naira: lineTotal,
           source: 'service',
         });
         subtotal += lineTotal;
@@ -158,8 +157,8 @@ export const InvoicesList = () => {
       const { error: updError } = await supabase
         .from('invoices')
         .update({
-          subtotal_kobo: subtotal,
-          total_kobo: subtotal,
+          subtotal_naira: subtotal,
+          total_naira: subtotal,
           updated_at: new Date().toISOString(),
         })
         .eq('id', invoice.id);
