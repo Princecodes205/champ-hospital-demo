@@ -1,11 +1,14 @@
-import { useState } from 'react';
-import { Button, Badge, Table, EmptyState, LoadingSpinner, Skeleton, useToast } from '../../components/ui';
+import { useState, useEffect } from 'react';
+import { Button, Badge, Table, EmptyState, LoadingSpinner, Skeleton, Dialog, useToast } from '../../components/ui';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import type { Patient } from './types';
 
-export const PatientProfile = ({ patientId, onStartVisit }: { patientId: string, onStartVisit: (id: string) => void }) => {
+export const PatientProfile = ({ patientId, onStartVisit, userRole }: { patientId: string, onStartVisit: (id: string) => void, userRole?: string }) => {
   const [isStarting, setIsStarting] = useState(false);
+  const [isEditingHistory, setIsEditingHistory] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [historyForm, setHistoryForm] = useState<string>("");
   const { addToast } = useToast();
   const { data: patient, isLoading, error } = useQuery({
     queryKey: ['patient', patientId],
@@ -44,6 +47,22 @@ export const PatientProfile = ({ patientId, onStartVisit }: { patientId: string,
     }
   };
 
+  const saveHistory = async () => {
+    if ((userRole !== 'doctor' && userRole !== 'owner') || !patient) return;
+    try {
+      const { error } = await supabase
+        .from('patients')
+        .update({ past_medical_history: historyForm.trim() || null })
+        .eq('id', patientId);
+      if (error) throw error;
+      setIsHistoryOpen(false);
+      setIsEditingHistory(false);
+      addToast("Past medical history saved.", "success");
+    } catch (err: any) {
+      addToast(`Failed to save history: ${err.message}`, "error");
+    }
+  };
+
   const { data: visits, isLoading: visitsLoading } = useQuery({
     queryKey: ['visits', patientId],
     queryFn: async () => {
@@ -57,6 +76,13 @@ export const PatientProfile = ({ patientId, onStartVisit }: { patientId: string,
     },
     enabled: !!patient,
   });
+
+  // Initialize history form when the edit dialog opens.
+  useEffect(() => {
+    if (patient && isHistoryOpen && !isEditingHistory) {
+      setHistoryForm(patient.past_medical_history ?? "");
+    }
+  }, [patient, isHistoryOpen, isEditingHistory]);
 
   if (isLoading) {
     return (
@@ -104,6 +130,28 @@ export const PatientProfile = ({ patientId, onStartVisit }: { patientId: string,
           <div className="text-red-700 font-medium">{patient.allergies}</div>
         </div>
       )}
+
+      {/* Past Medical History — patient-level, carried across visits */}
+      <section className="p-4 border rounded-card bg-card space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Past Medical History</h3>
+          {(userRole === 'doctor' || userRole === 'owner') && (
+            <Button
+              size="sm"
+              onClick={() => { setIsEditingHistory(false); setIsHistoryOpen(true); }}
+            >
+              Edit History
+            </Button>
+          )}
+        </div>
+        <div className="text-sm">
+          {patient.past_medical_history ? (
+            <p className="text-foreground">{patient.past_medical_history}</p>
+          ) : (
+            <p className="text-muted-foreground">No past medical history recorded.</p>
+          )}
+        </div>
+      </section>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="md:col-span-1 space-y-6">
@@ -163,6 +211,38 @@ export const PatientProfile = ({ patientId, onStartVisit }: { patientId: string,
           </section>
         </div>
       </div>
+
+      {/* Past Medical History edit dialog */}
+      <Dialog
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+        title="Past Medical History"
+      >
+        <form onSubmit={(e) => { e.preventDefault(); saveHistory(); }} className="space-y-4">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-foreground/80">Past medical history</label>
+            <textarea
+              rows={4}
+              className="w-full p-2 rounded-control border bg-background text-foreground focus:ring-2 focus:ring-primary/50 outline-none"
+              value={historyForm}
+              onChange={(e) => setHistoryForm(e.target.value)}
+              placeholder="e.g. Hypertension, Diabetes (diagnosed 2018), no known drug allergies"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Stored at patient level and shown on every visit for this patient.
+          </p>
+          <div className="flex gap-2">
+            <Button type="button" onClick={() => setIsHistoryOpen(false)} variant="ghost">
+              Cancel
+            </Button>
+            <Button type="submit" className="w-auto">
+              Save History
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
     </div>
   );
 };

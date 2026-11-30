@@ -155,6 +155,41 @@ export const useVisit = (visitId: string) => {
     },
   });
 
+  const admitVisitMutation = useMutation({
+    mutationFn: async (ward: string) => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User session not found. Please log in again.');
+
+      const { error } = await supabase.rpc('admit_visit', {
+        p_visit_id: visitId,
+        p_ward: ward,
+        p_user_id: user.id,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['visit', visitId] });
+      queryClient.invalidateQueries({ queryKey: ['visits', 'queue'] });
+    },
+  });
+
+  const dischargeVisitMutation = useMutation({
+    mutationFn: async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('User session not found. Please log in again.');
+
+      const { error } = await supabase.rpc('discharge_visit', {
+        p_visit_id: visitId,
+        p_user_id: user.id,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['visit', visitId] });
+      queryClient.invalidateQueries({ queryKey: ['visits', 'queue'] });
+    },
+  });
+
   const savePrescriptionsMutation = useMutation({
     mutationFn: async (items: PrescriptionItem[]) => {
       const { data, error, count } = await supabase.rpc('save_prescriptions_draft', {
@@ -197,9 +232,11 @@ export const useVisit = (visitId: string) => {
     saveVitals: saveVitalsMutation.mutateAsync,
     beginConsultation: startConsultationMutation.mutateAsync,
     completeVisit: completeVisitMutation.mutateAsync,
+    admitVisit: admitVisitMutation.mutateAsync,
+    dischargeVisit: dischargeVisitMutation.mutateAsync,
     cancelVisit: cancelVisitMutation.mutateAsync,
     savePrescriptions: savePrescriptionsMutation.mutateAsync,
-    isSaving: saveVitalsMutation.isPending || startConsultationMutation.isPending || completeVisitMutation.isPending || cancelVisitMutation.isPending || savePrescriptionsMutation.isPending,
+    isSaving: saveVitalsMutation.isPending || startConsultationMutation.isPending || completeVisitMutation.isPending || cancelVisitMutation.isPending || savePrescriptionsMutation.isPending || admitVisitMutation.isPending || dischargeVisitMutation.isPending,
   };
 
 };

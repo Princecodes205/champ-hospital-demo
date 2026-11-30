@@ -33,6 +33,8 @@ export const VisitPage = ({
     consultation,
     prescriptions,
     completeVisit,
+    admitVisit,
+    dischargeVisit,
     savePrescriptions,
   } = useVisit(visitId);
 
@@ -60,6 +62,36 @@ export const VisitPage = ({
   const [prescriptionsForm, setPrescriptionsForm] = useState<
     PrescriptionItem[]
   >([]);
+
+  // Admit / discharge dialog state
+  const [isAdmitOpen, setIsAdmitOpen] = useState(false);
+  const [isDischargeOpen, setIsDischargeOpen] = useState(false);
+  const [admitWard, setAdmitWard] = useState("");
+
+  const handleAdmitVisit = async () => {
+    if (!admitWard.trim()) {
+      addToast("Ward is required to admit a patient.", "error");
+      return;
+    }
+    try {
+      await admitVisit(admitWard.trim());
+      setIsAdmitOpen(false);
+      setAdmitWard("");
+      addToast("Patient admitted.", "success");
+    } catch (err: any) {
+      addToast(`Failed to admit: ${err.message}`, "error");
+    }
+  };
+
+  const handleDischargeVisit = async () => {
+    try {
+      await dischargeVisit();
+      setIsDischargeOpen(false);
+      addToast("Patient discharged.", "success");
+    } catch (err: any) {
+      addToast(`Failed to discharge: ${err.message}`, "error");
+    }
+  };
 
   // Drug catalog for search — from the pharmacy module (active drugs).
   const { data: catalogDrugs } = useDrugCatalog();
@@ -1053,6 +1085,47 @@ export const VisitPage = ({
         </div>
       </section>
 
+      {/* Admit / Discharge — doctor/owner only, after a visit is completed */}
+      {(userRole === "doctor" || userRole === "owner") && visit && (
+        <>
+          {visit.status === "completed" && (
+            <div className="flex justify-end pt-6">
+              <Button
+                onClick={() => setIsAdmitOpen(true)}
+                isLoading={isSaving}
+                className="w-full md:w-auto"
+              >
+                Admit Patient
+              </Button>
+            </div>
+          )}
+          {visit.status === "admitted" && (
+            <div className="flex justify-end pt-6">
+              <Button
+                onClick={() => setIsDischargeOpen(true)}
+                isLoading={isSaving}
+                className="w-full md:w-auto"
+              >
+                Discharge Patient
+              </Button>
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground pt-2">
+            {visit.status === "admitted" && (
+              <>
+                Admitted <b>{new Date(visit.admitted_at ?? "").toLocaleString("en-NG", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit", hour12: true })}</b>
+                {visit.ward && ` — Ward ${visit.ward}`}
+              </>
+            )}
+            {visit.status === "completed" && visit.discharged_at && (
+              <>
+                Discharged <b>{new Date(visit.discharged_at ?? "").toLocaleString("en-NG", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit", hour12: true })}</b>
+              </>
+            )}
+          </p>
+        </>
+      )}
+
       {/* Complete Visit — final action at the very bottom of the page */}
       {visit.status !== "completed" && visit.status !== "cancelled" && (
         <div className="flex justify-end pt-6">
@@ -1065,6 +1138,39 @@ export const VisitPage = ({
           </Button>
         </div>
       )}
+
+      {/* Admit Dialog */}
+      <Dialog isOpen={isAdmitOpen} onClose={() => setIsAdmitOpen(false)} title="Admit Patient">
+        <form onSubmit={(e) => { e.preventDefault(); handleAdmitVisit(); }} className="space-y-4">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-foreground/80">Ward</label>
+            <Input
+              required
+              value={admitWard}
+              onChange={(e) => setAdmitWard(e.target.value)}
+              placeholder="e.g. Ward A"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Admission is recorded in Africa/Lagos time (12-hour format).
+          </p>
+          <Button type="submit" className="w-full" isLoading={isSaving}>
+            Admit Patient
+          </Button>
+        </form>
+      </Dialog>
+
+      {/* Discharge Dialog */}
+      <Dialog isOpen={isDischargeOpen} onClose={() => setIsDischargeOpen(false)} title="Discharge Patient">
+        <form onSubmit={(e) => { e.preventDefault(); handleDischargeVisit(); }} className="space-y-4">
+          <p className="text-sm">
+            Discharge this patient and return the visit to completed status.
+          </p>
+          <Button type="submit" className="w-full" isLoading={isSaving}>
+            Confirm Discharge
+          </Button>
+        </form>
+      </Dialog>
 
       {/* Add Charge Dialog */}
       <Dialog

@@ -142,6 +142,7 @@ export default function App() {
             {currentPath === '/patient-profile' && (
               <PatientProfile
                 patientId={selectedPatient || ''}
+                userRole={user.role}
                 onStartVisit={(visitId) => { setSelectedVisit(visitId); setCurrentPath('/visit'); }}
               />
             )}

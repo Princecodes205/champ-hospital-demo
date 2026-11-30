@@ -198,6 +198,14 @@ async function seed() {
       blood_group: ["A+", "B+", "O+", "AB+", "O-"][
         Math.floor(Math.random() * 5)
       ],
+      past_medical_history:
+        i % 4 === 0
+          ? "Hypertension (diagnosed 2018), Type 2 Diabetes"
+          : i % 4 === 1
+            ? "Seasonal allergies, no known drug allergies"
+            : i % 4 === 2
+              ? "Previous appendectomy (2010)"
+              : null,
     };
 
     await supabase
@@ -235,20 +243,29 @@ async function seed() {
         "in_consultation",
         "completed",
         "cancelled",
-      ][Math.floor(Math.random() * 5)];
+        "admitted",
+      ][Math.floor(Math.random() * 6)];
       const created_at = new Date();
       created_at.setDate(created_at.getDate() - Math.floor(Math.random() * 14));
 
+      const visitInsert = {
+        patient_id: patient.id,
+        status: status,
+        reason: "General checkup",
+        created_by: nurses[0].id,
+        created_at: created_at.toISOString(),
+        assigned_doctor_id: status === "completed" || status === "admitted" ? doctors[0].id : null,
+      };
+
+      // Admitted visits carry admission timestamp and ward.
+      if (status === "admitted") {
+        visitInsert.admitted_at = created_at.toISOString();
+        visitInsert.ward = "Ward A";
+      }
+
       const { data: visit, error: vError } = await supabase
         .from("visits")
-        .insert({
-          patient_id: patient.id,
-          status: status,
-          reason: "General checkup",
-          created_by: nurses[0].id,
-          created_at: created_at.toISOString(),
-          assigned_doctor_id: status === "completed" ? doctors[0].id : null,
-        })
+        .insert(visitInsert)
         .select()
         .single();
 

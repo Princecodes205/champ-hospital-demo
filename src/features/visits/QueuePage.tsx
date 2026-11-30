@@ -6,6 +6,7 @@ import { format } from 'date-fns';
 export const QueuePage = ({ onVisitClick }: { onVisitClick: (id: string) => void }) => {
   const [dateFilter, setDateFilter] = useState<'today' | 'yesterday' | 'custom'>('today');
   const [customDate, setCustomDate] = useState('');
+  const [admittedFilter, setAdmittedFilter] = useState<'all' | 'admitted' | 'active'>('all');
 
   const role = (window as any).userRole || 'nurse';
   const { visits, isLoading } = useVisitQueue();
@@ -54,6 +55,10 @@ export const QueuePage = ({ onVisitClick }: { onVisitClick: (id: string) => void
 
     return visitsList.filter(v => {
       const visitDate = format(new Date(v.created_at), 'yyyy-MM-dd');
+      const isAdmitted = v.status === 'admitted';
+
+      if (admittedFilter === 'admitted' && !isAdmitted) return false;
+      if (admittedFilter === 'active' && isAdmitted) return false;
 
       if (dateFilter === 'today') return visitDate === today;
       if (dateFilter === 'yesterday') return visitDate === yesterday;
@@ -86,9 +91,11 @@ export const QueuePage = ({ onVisitClick }: { onVisitClick: (id: string) => void
           style={
             v.status === 'in_consultation'
               ? { backgroundColor: '#5500FF', color: '#FFFFFF' }
-              : v.status === 'waiting_triage' || v.status === 'waiting_doctor'
-                ? { backgroundColor: '#fef3c7', color: '#854d0e' }
-                : undefined
+              : v.status === 'admitted'
+                ? { backgroundColor: '#fee2e2', color: '#991b1b' }
+                : v.status === 'waiting_triage' || v.status === 'waiting_doctor'
+                  ? { backgroundColor: '#fef3c7', color: '#854d0e' }
+                  : undefined
           }
         >
           {v.status.replace('_', ' ')}
@@ -159,6 +166,23 @@ export const QueuePage = ({ onVisitClick }: { onVisitClick: (id: string) => void
               onChange={e => setCustomDate(e.target.value)}
             />
           )}
+
+          <div className="flex items-center gap-1">
+            <span className="text-xs font-medium text-muted-foreground">Admitted:</span>
+            {(['all', 'admitted', 'active'] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => setAdmittedFilter(f)}
+                className={`px-2 py-0.5 text-xs rounded-sm border transition-colors ${
+                  admittedFilter === f
+                    ? 'bg-background shadow-sm font-medium border-primary'
+                    : 'border-transparent hover:bg-background/50'
+                }`}
+              >
+                {f === 'all' ? 'All' : f === 'admitted' ? 'Admitted' : 'Active'}
+              </button>
+            ))}
+          </div>
 
         </div>
       </div>

@@ -13,6 +13,7 @@ export const patientSchema = z.object({
   blood_group: z.string().optional(),
   genotype: z.string().optional(),
   allergies: z.string().optional(),
+  past_medical_history: z.string().optional(),
 });
 
 export type PatientInput = z.infer<typeof patientSchema>;

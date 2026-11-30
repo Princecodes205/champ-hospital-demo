@@ -4,6 +4,7 @@ export const visitStatusEnum = z.enum([
   'waiting_triage',
   'waiting_doctor',
   'in_consultation',
+  'admitted',
   'completed',
   'cancelled',
 ]);
@@ -16,6 +17,9 @@ export interface Visit {
   status: VisitStatus;
   reason: string;
   assigned_doctor_id: string | null;
+  admitted_at: string | null;
+  discharged_at: string | null;
+  ward: string | null;
   created_at: string;
   updated_at: string;
   completed_at: string | null;
