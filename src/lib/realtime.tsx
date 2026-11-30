@@ -150,6 +150,9 @@ export const RealtimeProvider: React.FC<{
         const invoiceId = (payload.new as any)?.invoice_id || (payload.old as any)?.invoice_id;
         invalidate(['invoices']);
         if (invoiceId) invalidate(['invoice', invoiceId]);
+        // A payment moving a visit to paid moves its items out of
+        // "Awaiting payment" into "Ready to dispense" — refresh the queue.
+        invalidate(['pharmacy', 'queue']);
       },
     );
 

@@ -168,10 +168,10 @@
     "semantic_hash": ""
   },
   "src/features/billing/useBillingActions.ts": {
-    "mtime": 1794566175.604079,
-    "seen": 1794913690.2573802,
-    "ast_hash": "283ae33f72a7b890b6aa057bdb0ec1e8",
-    "semantic_hash": "283ae33f72a7b890b6aa057bdb0ec1e8"
+    "mtime": 1796026101.9209416,
+    "seen": 1796026519.622558,
+    "ast_hash": "d4be6debd144efcde8c348988935aa89",
+    "semantic_hash": ""
   },
   "src/features/billing/useInvoices.ts": {
     "mtime": 1795699664.795505,
@@ -324,9 +324,9 @@
     "semantic_hash": "ae0656937ac448d70bef1887fd5682c3"
   },
   "src/features/visits/useVisit.ts": {
-    "mtime": 1795698608.1378546,
-    "seen": 1795700159.477987,
-    "ast_hash": "694c287f171148bebdbbf49d7136ca44",
+    "mtime": 1795703025.8707304,
+    "seen": 1796026519.6385074,
+    "ast_hash": "a45bd05607fcf16e53c3b2ba19bea58b",
     "semantic_hash": ""
   },
   "src/features/visits/useVisitQueue.ts": {
@@ -348,10 +348,10 @@
     "semantic_hash": "e0e94fa75b92fd20106a708f77ee8b50"
   },
   "src/lib/realtime.tsx": {
-    "mtime": 1794566078.3455157,
-    "seen": 1794913690.257422,
-    "ast_hash": "77441795f24aa6f18e1dd801f9c9221e",
-    "semantic_hash": "77441795f24aa6f18e1dd801f9c9221e"
+    "mtime": 1796026127.638965,
+    "seen": 1796026519.6400535,
+    "ast_hash": "f20e40afe864a8ab072596227d092ef1",
+    "semantic_hash": ""
   },
   "src/lib/supabase.ts": {
     "mtime": 1794594347.0580099,

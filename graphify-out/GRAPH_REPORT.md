@@ -1,7 +1,7 @@
-# Graph Report - Champ Hospital  (2026-11-26)
+# Graph Report - Champ Hospital  (2026-11-30)
 
 ## Corpus Check
-- 100 files · ~55,421 words
+- 100 files · ~55,108 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 9, .css 2, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `381519b5`
+- Built from commit: `132c249f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -48,13 +48,13 @@
 ## Surprising Connections (you probably didn't know these)
 - `Tasks (build order)` --references--> `useAdjustStock()`  [INFERRED]
   docs/plans/stage-4-pharmacy-stock.md → src/features/pharmacy/usePharmacy.ts
+- `Tasks (build order)` --references--> `useSetDrugPrice()`  [INFERRED]
+  docs/plans/stage-4-pharmacy-stock.md → src/features/pharmacy/usePharmacy.ts
+- `Tasks (build order)` --references--> `useUpdateDrug()`  [INFERRED]
+  docs/plans/stage-4-pharmacy-stock.md → src/features/pharmacy/usePharmacy.ts
 - `Tasks (build order)` --references--> `useDispensations()`  [INFERRED]
   docs/plans/stage-4-pharmacy-stock.md → src/features/pharmacy/usePharmacy.ts
 - `Tasks (build order)` --references--> `useExpiredBatches()`  [INFERRED]
-  docs/plans/stage-4-pharmacy-stock.md → src/features/pharmacy/usePharmacy.ts
-- `Tasks (build order)` --references--> `useExpiringBatches()`  [INFERRED]
-  docs/plans/stage-4-pharmacy-stock.md → src/features/pharmacy/usePharmacy.ts
-- `Tasks (build order)` --references--> `useSetDrugPrice()`  [INFERRED]
   docs/plans/stage-4-pharmacy-stock.md → src/features/pharmacy/usePharmacy.ts
 
 ## Import Cycles
