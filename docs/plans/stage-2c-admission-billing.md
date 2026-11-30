@@ -6,9 +6,9 @@ Clinical workflow / hospital management system. React 19 + TypeScript + Vite fro
 
 | Field | Value |
 |---|---|
-| Current task | Task 2 IN PROGRESS — migration 0019 (schema additions + backfill for admitted visits) |
-| Last completed task | Task 1: migration 0018 created (day_count_rule enum + 'admission' source CHECK on invoice_items) |
-| Next step | Create migration 0019: services.is_admission_fee, hospital_settings.day_count_rule, visits admission fields, admission_rate_changes table, backfill admitted visits |
+| Current task | Task 9 IN PROGRESS — final verification (build, lint, check-secrets, graphify, commit) |
+| Last completed task | Task 8: CLAUDE.md updated with admission billing business rules (gitignored, local only) |
+| Next step | Run check-secrets, graphify update, build, lint; commit 0020 + plan + code changes locally (no push). |
 | Migrations applied to hosted Supabase | 0001–0011 yes; 0012–0014 disk only (Stage 4, NOT applied); 0016/0017 disk only (Stage 2B, NOT applied); Stage 2C migrations not yet written/applied |
 | Seed run | seed-stage2.cjs yes (Stage 3); Stage 2B and Stage 4 additions not run (blocked on live DB) |
 | Known issues | Live DB is behind disk migrations (0012–0017 not applied). Stage 2C will add more disk-only migrations; all must be applied via Supabase SQL editor before seed can run and before API-level verification. |

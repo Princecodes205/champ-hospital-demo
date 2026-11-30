@@ -208,6 +208,7 @@ export const useHospitalSettings = () => {
         address: string | null;
         phone: string | null;
         receipt_footer: string | null;
+        day_count_rule: string | null;
         created_at: string;
         updated_at: string;
       };
@@ -229,6 +230,7 @@ export const useUpdateHospitalSettings = () => {
         address: string | null;
         phone: string | null;
         receipt_footer: string | null;
+        day_count_rule: string;
       }>;
     }) => {
       const { data, error } = await supabase

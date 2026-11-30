@@ -316,6 +316,11 @@ async function seed() {
     { name: "IV Fluid", unit_price_naira: 7000, is_visit_fee: false, is_active: true },
     { name: "X-Ray", unit_price_naira: 8000, is_visit_fee: false, is_active: true },
     { name: "Pharmacy Dispensing", unit_price_naira: 3500, is_visit_fee: false, is_active: true },
+    // --- Admission services (Stage 2C) ---
+    // PLACEHOLDER daily rates in naira — not market data, for testing only.
+    { name: "General ward", unit_price_naira: 4000, is_visit_fee: false, is_active: true, is_admission_fee: true },
+    { name: "Private room", unit_price_naira: 12000, is_visit_fee: false, is_active: true, is_admission_fee: true },
+    { name: "Observation bed", unit_price_naira: 7000, is_visit_fee: false, is_active: true, is_admission_fee: true },
   ];
   for (const svc of services) {
     await supabase.from("services").upsert(
@@ -438,7 +443,195 @@ async function seed() {
     }
   }
 
-  console.log("✅ Stage 2 Seeding completed successfully!");
+  // -----------------------------------------------------------------------
+  // Stage 2C: Admission billing seed data (idempotent).
+  // 3 admission services already seeded above with is_admission_fee = true.
+  // Now: admit patients (frozen rate), one rate override, two discharged
+  // admissions whose invoices carry an admission line.
+  // -----------------------------------------------------------------------
+  console.log("Seeding Stage 2C admission billing...");
+
+  const admissionServices = await supabase
+    .from("services")
+    .select("id, name, unit_price_naira")
+    .eq("is_admission_fee", true)
+    .eq("is_active", true)
+    .order("unit_price_naira", { ascending: true });
+
+  if (!admissionServices.data || admissionServices.data.length === 0) {
+    console.error("❌ No admission services found. Seed services first.");
+    return;
+  }
+
+  const generalWard = admissionServices.data[0];
+  const privateRoom = admissionServices.data.find(s => s.name === "Private room") || admissionServices.data[1];
+  const observationBed = admissionServices.data.find(s => s.name === "Observation bed") || admissionServices.data[2];
+
+  const hospitalSettings = await supabase.from("hospital_settings").select("day_count_rule").single();
+  const dayCountRule = hospitalSettings.data?.day_count_rule ?? "calendar_days";
+
+  const doctor = allProfiles?.find(p => p.role === "doctor");
+
+  if (!owner || !doctor) {
+    console.error("❌ Need owner and doctor profiles to seed admission billing.");
+    return;
+  }
+
+  // Pick two admitted patients: one keeps its frozen rate, one gets an override.
+  const admittedPatients = insertedPatients.slice(0, 2);
+
+  const now = new Date();
+  const admittedAt = new Date(now);
+  admittedAt.setDate(admittedAt.getDate() - 3); // admitted 3 days ago
+
+  for (let i = 0; i < admittedPatients.length; i++) {
+    const patient = admittedPatients[i];
+    const service = i === 0 ? generalWard : privateRoom;
+    const rate = i === 0 ? 4000 : 12000;
+    const days = i === 0 ? 3 : 2;
+
+    // Skip if this patient already has an admitted visit (idempotent).
+    const existingAdmitted = await supabase
+      .from("visits")
+      .select("id")
+      .eq("patient_id", patient.id)
+      .eq("status", "admitted")
+      .maybeSingle();
+    if (existingAdmitted.data) {
+      continue;
+    }
+
+    // Insert an admitted visit (visits has no unique constraint on patient_id,
+    // so we guard with the select above instead of upsert).
+    const { data: visit, error: vErr } = await supabase
+      .from("visits")
+      .insert({
+        patient_id: patient.id,
+        status: "admitted",
+        reason: "Admission for observation",
+        created_by: doctor.id,
+        created_at: admittedAt.toISOString(),
+        assigned_doctor_id: doctor.id,
+        admitted_at: admittedAt.toISOString(),
+        ward: "Ward A",
+        admission_service_id: service.id,
+        admission_rate_naira: rate,
+        admission_day_rule: dayCountRule,
+        billable_days: days,
+        admission_charge_naira: rate * days,
+      })
+      .select()
+      .single();
+
+    if (vErr) {
+      console.error(`Error seeding admitted visit for ${patient.patient_number}:`, vErr.message);
+      continue;
+    }
+
+    // Second admitted patient: owner rate override (insert directly since
+    // override_admission_rate is owner-only via auth.uid() which seed bypasses).
+    if (i === 1) {
+      const overrideAt = new Date(now);
+      overrideAt.setMinutes(overrideAt.getMinutes() - 30);
+      const overriddenRate = rate + 3000;
+      await supabase.from("admission_rate_changes").insert(
+        {
+          visit_id: visit.id,
+          old_rate_naira: rate,
+          new_rate_naira: overriddenRate,
+          reason: "Upgraded to private room rate after family request.",
+          changed_by: owner.id,
+          changed_at: overrideAt.toISOString(),
+        },
+      );
+      await supabase
+        .from("visits")
+        .update({ admission_rate_naira: overriddenRate, updated_at: overrideAt.toISOString() })
+        .eq("id", visit.id);
+    }
+
+    await sleep(50);
+  }
+
+  // Two discharged admissions whose invoices carry exactly one admission line.
+  const dischargedVisits = insertedPatients.slice(2, 4);
+  for (let i = 0; i < dischargedVisits.length; i++) {
+    const patient = dischargedVisits[i];
+    const service = i === 0 ? observationBed : generalWard;
+    const rate = i === 0 ? 7000 : 4000;
+    const days = i === 0 ? 2 : 3;
+
+    const admittedAtD = new Date(now);
+    admittedAtD.setDate(admittedAtD.getDate() - (days + 1));
+    const dischargedAtD = new Date(now);
+    dischargedAtD.setDate(dischargedAtD.getDate() - 1);
+
+    const { data: visit } = await supabase
+      .from("visits")
+      .insert({
+        patient_id: patient.id,
+        status: "completed",
+        reason: "Admitted treatment",
+        created_by: doctor.id,
+        created_at: admittedAtD.toISOString(),
+        assigned_doctor_id: doctor.id,
+        admitted_at: admittedAtD.toISOString(),
+        discharged_at: dischargedAtD.toISOString(),
+        ward: "Ward B",
+        admission_service_id: service.id,
+        admission_rate_naira: rate,
+        admission_day_rule: dayCountRule,
+        billable_days: days,
+        admission_charge_naira: rate * days,
+        completed_at: dischargedAtD.toISOString(),
+        payment_status: "unpaid",
+      })
+      .select()
+      .single();
+
+    if (!visit) continue;
+
+    // Upsert the visit's invoice (one per visit).
+    const invoiceNumber = `INV-ADM-${String(i + 1).padStart(6, "0")}`;
+    const total = rate * days;
+    const { data: invoice } = await supabase
+      .from("invoices")
+      .upsert(
+        {
+          invoice_number: invoiceNumber,
+          patient_id: patient.id,
+          visit_id: visit.id,
+          status: "unpaid",
+          subtotal_naira: total,
+          discount_naira: 0,
+          total_naira: total,
+          amount_paid_naira: 0,
+          created_by: doctor.id,
+          created_at: dischargedAtD.toISOString(),
+          updated_at: dischargedAtD.toISOString(),
+        },
+        { onConflict: "invoice_number" },
+      )
+      .select()
+      .single();
+
+    if (!invoice) continue;
+
+    // Add exactly one admission line (idempotent: delete existing admission lines first).
+    await supabase.from("invoice_items").delete().eq("invoice_id", invoice.id).eq("source", "admission");
+    await supabase.from("invoice_items").insert({
+      invoice_id: invoice.id,
+      description: `Admission - ${service.name}, ${days} days`,
+      quantity: days,
+      unit_price_naira: rate,
+      line_total_naira: total,
+      source: "admission",
+    });
+
+    await sleep(50);
+  }
+
+  console.log("✅ Stage 2C admission billing seeding completed!");
 }
 
 seed().catch(console.error);

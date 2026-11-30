@@ -21,10 +21,12 @@ export const ServicesPage = () => {
   const [newName, setNewName] = useState('');
   const [newPrice, setNewPrice] = useState('');
   const [newIsVisitFee, setNewIsVisitFee] = useState(false);
+  const [newIsAdmissionFee, setNewIsAdmissionFee] = useState(false);
 
   const [editName, setEditName] = useState('');
   const [editPrice, setEditPrice] = useState('');
   const [editIsActive, setEditIsActive] = useState(true);
+  const [editIsAdmissionFee, setEditIsAdmissionFee] = useState(false);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,6 +40,7 @@ export const ServicesPage = () => {
         name: newName.trim(),
         unit_price_naira: unitPriceNaira,
         is_visit_fee: newIsVisitFee,
+        is_admission_fee: newIsAdmissionFee,
       });
       setIsAddOpen(false);
       setNewName('');
@@ -63,6 +66,7 @@ export const ServicesPage = () => {
           name: editName.trim(),
           unit_price_naira: unitPriceNaira,
           is_active: editIsActive,
+          is_admission_fee: editIsAdmissionFee,
         },
       });
       setIsEditOpen(false);
@@ -78,6 +82,7 @@ export const ServicesPage = () => {
     setEditName(service.name);
     setEditPrice(service.unit_price_naira.toString());
     setEditIsActive(service.is_active);
+    setEditIsAdmissionFee(!!service.is_admission_fee);
     setIsEditOpen(true);
   };
 
@@ -116,7 +121,11 @@ export const ServicesPage = () => {
           ]}
           data={list.map((s) => ({
             ...s,
-            type: s.is_visit_fee ? 'Visit fee' : 'Service',
+            type: s.is_admission_fee
+              ? 'Admission (per day)'
+              : s.is_visit_fee
+                ? 'Visit fee'
+                : 'Service',
             price: formatNaira(s.unit_price_naira),
             status: <Badge variant={s.is_active ? 'success' : 'error'}>
               {s.is_active ? 'Active' : 'Inactive'}
@@ -164,6 +173,17 @@ export const ServicesPage = () => {
                 This is the consultation (visit) fee
               </label>
             </div>
+            <div className="flex items-center gap-2 py-8">
+              <input
+                type="checkbox"
+                id="is_admission_fee"
+                checked={newIsAdmissionFee}
+                onChange={e => setNewIsAdmissionFee(e.target.checked)}
+              />
+              <label htmlFor="is_admission_fee" className="text-sm text-foreground/80">
+                This is an admission service (charged per day at discharge)
+              </label>
+            </div>
           </div>
           <p className="text-xs text-muted-foreground">
             Exactly one active visit fee is allowed. Placeholder price only — not market data.
@@ -204,6 +224,17 @@ export const ServicesPage = () => {
               />
               <label htmlFor="edit_is_active" className="text-sm text-foreground/80">
                 Active
+              </label>
+            </div>
+            <div className="flex items-center gap-2 py-8">
+              <input
+                type="checkbox"
+                id="edit_is_admission_fee"
+                checked={editIsAdmissionFee}
+                onChange={e => setEditIsAdmissionFee(e.target.checked)}
+              />
+              <label htmlFor="edit_is_admission_fee" className="text-sm text-foreground/80">
+                This is an admission service (charged per day at discharge)
               </label>
             </div>
             <Button type="submit" className="w-full" isLoading={updateService.isPending}>

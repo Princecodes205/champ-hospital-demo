@@ -29,7 +29,7 @@ export interface InvoiceItem {
   quantity: number;
   unit_price_naira: number;
   line_total_naira: number;
-  source: 'visit_fee' | 'service' | 'drug' | 'manual';
+  source: 'visit_fee' | 'service' | 'drug' | 'manual' | 'admission';
   prescription_item_id: string | null;
   created_at: string;
 }
@@ -58,6 +58,7 @@ export interface Service {
   unit_price_naira: number;
   is_visit_fee: boolean;
   is_active: boolean;
+  is_admission_fee: boolean;
   created_at: string;
   updated_at: string;
 }

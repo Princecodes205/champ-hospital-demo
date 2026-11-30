@@ -42,10 +42,10 @@
     "semantic_hash": "0464b81ebc0c5d10d339073372766a5e"
   },
   "seed-stage2.cjs": {
-    "mtime": 1794497378.3535078,
-    "seen": 1794913690.25735,
-    "ast_hash": "43110580feff595d1681f5bc6ac2bdfa",
-    "semantic_hash": "43110580feff595d1681f5bc6ac2bdfa"
+    "mtime": 1796035914.8183053,
+    "seen": 1796036041.404503,
+    "ast_hash": "37451af7088768558dd8cfff3c05db69",
+    "semantic_hash": ""
   },
   "seed-stage4.cjs": {
     "mtime": 1794594327.212455,
@@ -54,9 +54,9 @@
     "semantic_hash": "085db1b50f4a813af1bd0e09aa4b365f"
   },
   "src/App.tsx": {
-    "mtime": 1795506036.8153932,
-    "seen": 1795532847.7543938,
-    "ast_hash": "af9eceb837bd332785f04a56296e0a20",
+    "mtime": 1796028236.587924,
+    "seen": 1796028746.7119977,
+    "ast_hash": "3dcb84cbbc663927a7877e6ae7c5ebda",
     "semantic_hash": ""
   },
   "src/app/SessionProvider.tsx": {
@@ -126,9 +126,9 @@
     "semantic_hash": "b6b696f1ffb944ba2f06374b1d4c6f85"
   },
   "src/features/billing/HospitalSettingsPage.tsx": {
-    "mtime": 1795509293.037407,
-    "seen": 1795532847.7571137,
-    "ast_hash": "f4377169d07a195cce06a02fca9320e9",
+    "mtime": 1796036187.7084918,
+    "seen": 1796036776.482516,
+    "ast_hash": "ffa8be53ed3531bc3892a8ca299407ab",
     "semantic_hash": ""
   },
   "src/features/billing/InvoicePage.tsx": {
@@ -150,9 +150,9 @@
     "semantic_hash": ""
   },
   "src/features/billing/ServicesPage.tsx": {
-    "mtime": 1795509265.0290334,
-    "seen": 1795532847.757133,
-    "ast_hash": "7d59b3565e133a1b782d9d2a602b6133",
+    "mtime": 1796036129.7130773,
+    "seen": 1796036776.484479,
+    "ast_hash": "72c68a1ef7eabfa923c5302eeb4d292e",
     "semantic_hash": ""
   },
   "src/features/billing/index.ts": {
@@ -162,15 +162,15 @@
     "semantic_hash": "f5ed0160c99ee4d4528b2c5d7e7512c7"
   },
   "src/features/billing/types.ts": {
-    "mtime": 1795521246.380122,
-    "seen": 1795532847.7576156,
-    "ast_hash": "0493fb6382df875c8990e0b222be8232",
+    "mtime": 1796035633.6060197,
+    "seen": 1796036041.4099572,
+    "ast_hash": "0a32247b5dd6c84a56728237fe685936",
     "semantic_hash": ""
   },
   "src/features/billing/useBillingActions.ts": {
-    "mtime": 1796026101.9209416,
-    "seen": 1796026519.622558,
-    "ast_hash": "d4be6debd144efcde8c348988935aa89",
+    "mtime": 1796036390.064468,
+    "seen": 1796036776.4861944,
+    "ast_hash": "380df2efc6d20ea5b219adfbf196114b",
     "semantic_hash": ""
   },
   "src/features/billing/useInvoices.ts": {
@@ -180,9 +180,9 @@
     "semantic_hash": ""
   },
   "src/features/billing/useServices.ts": {
-    "mtime": 1795699598.7753212,
-    "seen": 1795700159.4705565,
-    "ast_hash": "29731b81327e0a31f001d5dd50988551",
+    "mtime": 1796036395.6263392,
+    "seen": 1796036776.4867988,
+    "ast_hash": "1a8b23e124deee3f7f8d192dec674f1a",
     "semantic_hash": ""
   },
   "src/features/common/NotFoundPage.tsx": {
@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "src/features/patients/PatientProfile.tsx": {
-    "mtime": 1795509520.2204895,
-    "seen": 1795532847.7602732,
-    "ast_hash": "b322983cdd8f828528525c6451d3ab0a",
+    "mtime": 1796028616.475821,
+    "seen": 1796028746.7235255,
+    "ast_hash": "b644d107ddb7a5bc4ae6bd34c886f35c",
     "semantic_hash": ""
   },
   "src/features/patients/PatientsList.tsx": {
@@ -228,10 +228,10 @@
     "semantic_hash": "1e981630a1e04addea41b9468632fb6d"
   },
   "src/features/patients/types.ts": {
-    "mtime": 1794227073.2682743,
-    "seen": 1794913690.2573938,
-    "ast_hash": "b74a13699597072814ed0b802f458875",
-    "semantic_hash": "b74a13699597072814ed0b802f458875"
+    "mtime": 1796027908.991313,
+    "seen": 1796028746.7249525,
+    "ast_hash": "70b960f4e2b488114f1768e3e2bc5ac3",
+    "semantic_hash": ""
   },
   "src/features/pharmacy/index.ts": {
     "mtime": 1794597997.5332136,
@@ -300,15 +300,15 @@
     "semantic_hash": ""
   },
   "src/features/visits/QueuePage.tsx": {
-    "mtime": 1795521740.2432508,
-    "seen": 1795532847.763243,
-    "ast_hash": "9f73750a11e68fdeffb68b302dd76f34",
+    "mtime": 1796028173.7467172,
+    "seen": 1796028746.7304661,
+    "ast_hash": "5bcd4e0892297ae7dc10cbd4d9590650",
     "semantic_hash": ""
   },
   "src/features/visits/VisitPage.tsx": {
-    "mtime": 1795699531.420154,
-    "seen": 1795700159.4773748,
-    "ast_hash": "51a2e070e4d6db43f597a8afcd797aa0",
+    "mtime": 1796036497.4937868,
+    "seen": 1796036776.4995103,
+    "ast_hash": "8369be86ac4ff1ed9440766afac62c6a",
     "semantic_hash": ""
   },
   "src/features/visits/index.ts": {
@@ -318,15 +318,15 @@
     "semantic_hash": "a8f14b4defdb2649268bd381dbc5c43b"
   },
   "src/features/visits/types.ts": {
-    "mtime": 1794062142.349188,
-    "seen": 1794913690.257415,
-    "ast_hash": "ae0656937ac448d70bef1887fd5682c3",
-    "semantic_hash": "ae0656937ac448d70bef1887fd5682c3"
+    "mtime": 1796035638.6594706,
+    "seen": 1796036041.4173353,
+    "ast_hash": "9f061ae95ae066f4d6291ba532f57254",
+    "semantic_hash": ""
   },
   "src/features/visits/useVisit.ts": {
-    "mtime": 1795703025.8707304,
-    "seen": 1796026519.6385074,
-    "ast_hash": "a45bd05607fcf16e53c3b2ba19bea58b",
+    "mtime": 1796036237.612985,
+    "seen": 1796036776.500798,
+    "ast_hash": "7bb18bae1119a2e179cfa821cb648bd6",
     "semantic_hash": ""
   },
   "src/features/visits/useVisitQueue.ts": {
@@ -567,6 +567,24 @@
     "mtime": 1795533798.4625375,
     "seen": 1795535439.673955,
     "ast_hash": "bca585858e003d45e285ea7c8f54db2b",
+    "semantic_hash": ""
+  },
+  "docs/plans/stage-2b-visit-and-patient-record.md": {
+    "mtime": 1796029021.9198456,
+    "seen": 1796036041.424407,
+    "ast_hash": "a325a508170c7f7a7f68ac4809bb36d3",
+    "semantic_hash": ""
+  },
+  "src/features/billing/useAdmissionBilling.ts": {
+    "mtime": 1796035650.8610682,
+    "seen": 1796036041.4099612,
+    "ast_hash": "0e80b3c7d163b6ddd6ed48b1e6337b9b",
+    "semantic_hash": ""
+  },
+  "docs/plans/stage-2c-admission-billing.md": {
+    "mtime": 1796036626.36966,
+    "seen": 1796036776.5094566,
+    "ast_hash": "18c70bc45d78592ac39606688f731d32",
     "semantic_hash": ""
   }
 }

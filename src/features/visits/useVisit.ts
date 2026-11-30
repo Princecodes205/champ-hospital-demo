@@ -156,7 +156,7 @@ export const useVisit = (visitId: string) => {
   });
 
   const admitVisitMutation = useMutation({
-    mutationFn: async (ward: string) => {
+    mutationFn: async ({ ward, admissionServiceId }: { ward: string; admissionServiceId: string }) => {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('User session not found. Please log in again.');
 
@@ -164,6 +164,7 @@ export const useVisit = (visitId: string) => {
         p_visit_id: visitId,
         p_ward: ward,
         p_user_id: user.id,
+        p_admission_service_id: admissionServiceId,
       });
       if (error) throw error;
     },

@@ -15,6 +15,7 @@ export const useServices = () => {
       return (data ?? []).map(s => ({
         ...s,
         unit_price_naira: (s as any).unit_price_naira ?? 0,
+        is_admission_fee: (s as any).is_admission_fee ?? false,
       })) as Service[];
     },
   });
@@ -28,6 +29,7 @@ export const useCreateService = () => {
       name: string;
       unit_price_naira: number;
       is_visit_fee: boolean;
+      is_admission_fee?: boolean;
     }) => {
       const { data, error } = await supabase
         .from('services')

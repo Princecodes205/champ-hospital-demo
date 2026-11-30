@@ -20,9 +20,15 @@ export interface Visit {
   admitted_at: string | null;
   discharged_at: string | null;
   ward: string | null;
+  admission_service_id: string | null;
+  admission_rate_naira: number | null;
+  admission_day_rule: string | null;
+  billable_days: number;
+  admission_charge_naira: number;
   created_at: string;
   updated_at: string;
   completed_at: string | null;
+  payment_status: string | null;
 }
 
 export interface VisitWithPatient extends Visit {

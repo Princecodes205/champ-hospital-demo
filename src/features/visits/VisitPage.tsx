@@ -14,6 +14,10 @@ import type { PrescriptionItem } from "../drugs/types";
 import { supabase } from "../../lib/supabase";
 import { formatNaira } from "../../lib/formatters";
 import { useDrugStockStatus, useDrugCatalog } from "../pharmacy/usePharmacy";
+import {
+  useAdmissionCharge,
+  useOverrideAdmissionRate,
+} from "../billing/useAdmissionBilling";
 
 export const VisitPage = ({
   visitId,
@@ -63,23 +67,61 @@ export const VisitPage = ({
     PrescriptionItem[]
   >([]);
 
+  // Admission billing hooks (read-only for doctor/nurse; owner can override rate).
+  const { data: admissionCharge } = useAdmissionCharge(visitId);
+  const overrideAdmissionRate = useOverrideAdmissionRate(visitId);
+
   // Admit / discharge dialog state
   const [isAdmitOpen, setIsAdmitOpen] = useState(false);
   const [isDischargeOpen, setIsDischargeOpen] = useState(false);
+  const [isEditRateOpen, setIsEditRateOpen] = useState(false);
+  const [isDischargeSummaryOpen, setIsDischargeSummaryOpen] = useState(false);
   const [admitWard, setAdmitWard] = useState("");
+  const [admitServiceId, setAdmitServiceId] = useState("");
+  const [editRateNewRate, setEditRateNewRate] = useState("");
+  const [editRateReason, setEditRateReason] = useState("");
 
   const handleAdmitVisit = async () => {
     if (!admitWard.trim()) {
       addToast("Ward is required to admit a patient.", "error");
       return;
     }
+    if (!admitServiceId) {
+      addToast("Select an accommodation service.", "error");
+      return;
+    }
     try {
-      await admitVisit(admitWard.trim());
+      await admitVisit({ ward: admitWard.trim(), admissionServiceId: admitServiceId });
       setIsAdmitOpen(false);
       setAdmitWard("");
+      setAdmitServiceId("");
       addToast("Patient admitted.", "success");
     } catch (err: any) {
       addToast(`Failed to admit: ${err.message}`, "error");
+    }
+  };
+
+  const handleOverrideRate = async () => {
+    const newRate = parseInt(editRateNewRate, 10);
+    if (isNaN(newRate) || newRate <= 0) {
+      addToast("Enter a valid daily rate.", "error");
+      return;
+    }
+    if (!editRateReason.trim()) {
+      addToast("A reason is required.", "error");
+      return;
+    }
+    try {
+      await overrideAdmissionRate.mutateAsync({
+        newRateNaira: newRate,
+        reason: editRateReason.trim(),
+      });
+      setIsEditRateOpen(false);
+      setEditRateNewRate("");
+      setEditRateReason("");
+      addToast("Admission rate overridden.", "success");
+    } catch (err: any) {
+      addToast(`Failed to override rate: ${err.message}`, "error");
     }
   };
 
@@ -218,6 +260,18 @@ export const VisitPage = ({
           .eq("is_active", true)
           .order("name", { ascending: true });
         if (data) setAllServices(data as any[]);
+
+        const { data: admissionServices } = await supabase
+          .from("services")
+          .select("*")
+          .eq("is_active", true)
+          .eq("is_admission_fee", true)
+          .order("name", { ascending: true });
+        const admissionList = admissionServices ?? [];
+        setAllServices((prev: any[]) => [
+          ...prev.filter((s: any) => !s.is_admission_fee),
+          ...admissionList,
+        ]);
 
         const { data: charges } = await supabase
           .from("visit_charges")
@@ -1085,6 +1139,60 @@ export const VisitPage = ({
         </div>
       </section>
 
+      {/* Pinned running admission cost — visible while admitted (doctor/nurse/owner). */}
+      {visit.status === "admitted" && admissionCharge && (
+        <section className="border border-primary rounded-xl bg-card p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-semibold uppercase tracking-wider text-primary">
+              Running admission cost
+            </h3>
+            <Badge variant="neutral">
+              Admitted — {admissionCharge.rule_label}
+            </Badge>
+          </div>
+          <div className="space-y-2">
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Accommodation</span>
+              <span className="font-medium">{admissionCharge.accommodation_name}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">
+                Billable days
+              </span>
+              <span className="font-medium">{admissionCharge.billable_days}</span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Daily rate</span>
+              <span className="font-medium">{formatNaira(admissionCharge.rate_naira)}</span>
+            </div>
+            <div className="flex justify-between text-lg font-bold border-t pt-3">
+              <span>Total so far</span>
+              <span className="text-right">{formatNaira(admissionCharge.total_naira)}</span>
+            </div>
+          </div>
+          {(userRole === "owner") && (
+            <div className="mt-3 flex justify-end gap-2">
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setEditRateNewRate(admissionCharge.rate_naira.toString());
+                  setIsEditRateOpen(true);
+                }}
+                disabled={overrideAdmissionRate.isPending}
+              >
+                Edit rate
+              </Button>
+            </div>
+          )}
+        </section>
+      )}
+      {visit.status === "admitted" && !admissionCharge && !isSaving && (
+        <div className="text-sm text-muted-foreground">
+          Admission billing details not available for this visit.
+        </div>
+      )}
+
       {/* Admit / Discharge — doctor/owner only, after a visit is completed */}
       {(userRole === "doctor" || userRole === "owner") && visit && (
         <>
@@ -1100,7 +1208,14 @@ export const VisitPage = ({
             </div>
           )}
           {visit.status === "admitted" && (
-            <div className="flex justify-end pt-6">
+            <div className="flex justify-end pt-6 gap-2">
+              <Button
+                variant="secondary"
+                onClick={() => setIsDischargeSummaryOpen(true)}
+                className="w-full md:w-auto"
+              >
+                Discharge Summary
+              </Button>
               <Button
                 onClick={() => setIsDischargeOpen(true)}
                 isLoading={isSaving}
@@ -1143,6 +1258,24 @@ export const VisitPage = ({
       <Dialog isOpen={isAdmitOpen} onClose={() => setIsAdmitOpen(false)} title="Admit Patient">
         <form onSubmit={(e) => { e.preventDefault(); handleAdmitVisit(); }} className="space-y-4">
           <div className="flex flex-col gap-1.5">
+            <label className="text-sm font-medium text-foreground/80">Accommodation</label>
+            <select
+              className="px-3 py-2 rounded-control border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+              value={admitServiceId}
+              onChange={(e) => setAdmitServiceId(e.target.value)}
+              required
+            >
+              <option value="">Select accommodation</option>
+              {allServices
+                .filter((s: any) => s.is_admission_fee)
+                .map((s: any) => (
+                  <option key={s.id} value={s.id as string}>
+                    {s.name} — {formatNaira(s.unit_price_naira)} / day
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium text-foreground/80">Ward</label>
             <Input
               required
@@ -1152,7 +1285,8 @@ export const VisitPage = ({
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            Admission is recorded in Africa/Lagos time (12-hour format).
+            Admission is recorded in Africa/Lagos time (12-hour format). The
+            daily rate is frozen from the accommodation service's current price.
           </p>
           <Button type="submit" className="w-full" isLoading={isSaving}>
             Admit Patient
@@ -1172,6 +1306,77 @@ export const VisitPage = ({
         </form>
       </Dialog>
 
+      {/* Owner: Edit admission rate dialog */}
+      <Dialog
+        isOpen={isEditRateOpen}
+        onClose={() => setIsEditRateOpen(false)}
+        title="Edit Admission Rate"
+      >
+        <form onSubmit={(e) => { e.preventDefault(); handleOverrideRate(); }} className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Change the daily admission rate for this visit. Owner only — allowed
+            while the visit is admitted. A reason is required and the change is
+            recorded in the audit trail.
+          </p>
+          <Input
+            label="New daily rate (₦)"
+            type="number"
+            value={editRateNewRate}
+            onChange={(e) => setEditRateNewRate(e.target.value)}
+            required
+          />
+          <Input
+            label="Reason (required)"
+            placeholder="e.g. Family requested upgrade to private room"
+            value={editRateReason}
+            onChange={(e) => setEditRateReason(e.target.value)}
+            required
+          />
+          <Button variant="danger" type="submit" className="w-full" isLoading={overrideAdmissionRate.isPending}>
+            Confirm Rate Change
+          </Button>
+        </form>
+      </Dialog>
+
+      {/* Discharge summary dialog */}
+      <Dialog
+        isOpen={isDischargeSummaryOpen}
+        onClose={() => setIsDischargeSummaryOpen(false)}
+        title="Discharge Summary"
+      >
+        {admissionCharge && (
+          <>
+            <p className="text-sm text-muted-foreground">
+              Review the admission billing before discharging. One admission
+              invoice line (source "admission") will be added to this visit's
+              invoice at discharge.
+            </p>
+            <div className="space-y-2 p-3 bg-muted rounded-control">
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Accommodation</span>
+                <span className="font-medium">{admissionCharge.accommodation_name}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Counting rule</span>
+                <span className="font-medium">{admissionCharge.rule_label}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Billable days</span>
+                <span className="font-medium">{admissionCharge.billable_days}</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Daily rate</span>
+                <span className="font-medium">{formatNaira(admissionCharge.rate_naira)}</span>
+              </div>
+              <div className="flex justify-between text-lg font-bold border-t pt-3">
+                <span>Admission total</span>
+                <span className="text-right">{formatNaira(admissionCharge.total_naira)}</span>
+              </div>
+            </div>
+          </>
+        )}
+      </Dialog>
+
       {/* Add Charge Dialog */}
       <Dialog
         isOpen={isAddChargeOpen}
@@ -1188,11 +1393,13 @@ export const VisitPage = ({
               required
             >
               <option value="">Select a service</option>
-              {allServices.map((s: any) => (
-                <option key={s.id} value={s.id as string}>
-                  {s.name} — {formatNaira(s.unit_price_naira)}
-                </option>
-              ))}
+              {allServices
+                .filter((s: any) => !s.is_admission_fee)
+                .map((s: any) => (
+                  <option key={s.id} value={s.id as string}>
+                    {s.name} — {formatNaira(s.unit_price_naira)}
+                  </option>
+                ))}
             </select>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
