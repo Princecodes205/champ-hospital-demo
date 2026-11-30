@@ -6,9 +6,9 @@ Clinical workflow / hospital management system. React 19 + TypeScript + Vite fro
 
 | Field | Value |
 |---|---|
-| Current task | Stage 2C admission billing — plan written, ready to build |
-| Last completed task | Stage 2B admission/discharge + full patient record implemented on disk |
-| Next step | Build Task 1 (enum migration: day_count_rule + invoice item source 'admission') |
+| Current task | Task 2 IN PROGRESS — migration 0019 (schema additions + backfill for admitted visits) |
+| Last completed task | Task 1: migration 0018 created (day_count_rule enum + 'admission' source CHECK on invoice_items) |
+| Next step | Create migration 0019: services.is_admission_fee, hospital_settings.day_count_rule, visits admission fields, admission_rate_changes table, backfill admitted visits |
 | Migrations applied to hosted Supabase | 0001–0011 yes; 0012–0014 disk only (Stage 4, NOT applied); 0016/0017 disk only (Stage 2B, NOT applied); Stage 2C migrations not yet written/applied |
 | Seed run | seed-stage2.cjs yes (Stage 3); Stage 2B and Stage 4 additions not run (blocked on live DB) |
 | Known issues | Live DB is behind disk migrations (0012–0017 not applied). Stage 2C will add more disk-only migrations; all must be applied via Supabase SQL editor before seed can run and before API-level verification. |
@@ -39,19 +39,11 @@ Clinical workflow / hospital management system. React 19 + TypeScript + Vite fro
 
 ## Tasks (build order)
 
-- [ ] **Task 1 — Migration 0018: enum types** (`day_count_rule`; invoice item source `admission`)
-  - Create `day_count_rule` enum (`calendar_days`, `elapsed_24h`, `nights`) in its own statement (enum types must be created before use, own migration).
-  - Add `'admission'` to the `invoice_items.source` CHECK constraint (recreate constraint).
-  - `NOTIFY pgrst, 'reload schema';`
-  - Disk only until applied to hosted DB.
+- [x] **Task 1 — Migration 0018: enum types** (`day_count_rule`; invoice item source `admission`)
+  - Done: created `supabase/migrations/0018_admission_billing_enums.sql` (day_count_rule enum + `admission` source CHECK, recreating the inline constraint from 0009). No code deviation.
 
-- [ ] **Task 2 — Migration 0019: schema + backfill**
-  - `services`: add `is_admission_fee BOOLEAN DEFAULT false NOT NULL`.
-  - `hospital_settings`: add `day_count_rule day_count_rule NOT NULL DEFAULT 'calendar_days'`.
-  - `visits`: add `admission_service_id UUID REFERENCES services(id)`, `admission_rate_naira INTEGER CHECK (admission_rate_naira > 0)`, `admission_day_rule day_count_rule`, `billable_days INTEGER DEFAULT 0`, `admission_charge_naira INTEGER DEFAULT 0 CHECK (admission_charge_naira >= 0)`.
-  - New table `admission_rate_changes` (visit_id, old_rate_naira, new_rate_naira, reason, changed_by, changed_at) — RLS: owner read only, no DELETE policy.
-  - Backfill: for visits currently `admitted`, set default admission service, its rate, current rule. Leave discharged visits and all existing invoices untouched.
-  - `NOTIFY pgrst, 'reload schema';`
+- [x] **Task 2 — Migration 0019: schema + backfill**
+  - Done: created `supabase/migrations/0019_admission_billing_schema.sql` (services.is_admission_fee, hospital_settings.day_count_rule, visits admission fields, admission_rate_changes table with owner-only RLS, backfill for admitted visits). Deviation: `admission_rate_naira` is nullable with `IS NULL OR > 0` check (only enforced when set), rather than a hard `> 0`, to allow non-admitted visits to leave it NULL.
 
 - [ ] **Task 3 — Functions and RLS**
   - `admission_charge(visit_id)` — callable by doctor/nurse/owner; returns accommodation name, rule label, billable days, rate, total (days × rate); uses `now()` while admitted, `discharged_at` afterwards.
