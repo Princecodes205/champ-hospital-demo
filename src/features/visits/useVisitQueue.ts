@@ -9,10 +9,11 @@ export const useVisitQueue = () => {
       const { data, error } = await supabase
         .from('visits')
         .select('*, patients(*)')
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: false })
+        .limit(200);
 
       if (error) {
-        console.error('Error fetching visit queue:', error);
+        console.error('[QUEUE] Supabase error:', error);
         throw error;
       }
       return data as VisitWithPatient[];

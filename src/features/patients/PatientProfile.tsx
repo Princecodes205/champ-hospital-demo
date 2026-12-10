@@ -1,12 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Button, Badge, Table, EmptyState, LoadingSpinner, Skeleton, Dialog, useToast } from '../../components/ui';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '../../lib/supabase';
 import type { Patient } from './types';
 
 export const PatientProfile = ({ patientId, onStartVisit, userRole }: { patientId: string, onStartVisit: (id: string) => void, userRole?: string }) => {
   const [isStarting, setIsStarting] = useState(false);
   const [isEditingHistory, setIsEditingHistory] = useState(false);
+  const queryClient = useQueryClient();
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [historyForm, setHistoryForm] = useState<string>("");
   const { addToast } = useToast();
@@ -37,6 +38,10 @@ export const PatientProfile = ({ patientId, onStartVisit, userRole }: { patientI
 
       if (rpcError) throw rpcError;
       if (!visitId) throw new Error('Failed to create visit');
+
+      // Push the new visit onto the queue immediately (belt-and-suspenders
+      // alongside the realtime broadcast so the queue never misses a new visit).
+      queryClient.invalidateQueries({ queryKey: ['visits', 'queue'] });
 
       onStartVisit(visitId);
     } catch (err: any) {

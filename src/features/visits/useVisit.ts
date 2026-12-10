@@ -27,8 +27,8 @@ export const useVisit = (visitId: string) => {
         .from('vitals')
         .select('*')
         .eq('visit_id', visitId)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
+        .maybeSingle();
+      if (error) throw error;
       return data;
     },
     enabled: !!visit,
@@ -41,8 +41,8 @@ export const useVisit = (visitId: string) => {
         .from('consultations')
         .select('*')
         .eq('visit_id', visitId)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
+        .maybeSingle();
+      if (error) throw error;
       return data;
     },
     enabled: !!visit,

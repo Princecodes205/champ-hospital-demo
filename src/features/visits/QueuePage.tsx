@@ -4,7 +4,7 @@ import { useVisitQueue } from './useVisitQueue';
 import { format } from 'date-fns';
 
 export const QueuePage = ({ onVisitClick }: { onVisitClick: (id: string) => void }) => {
-  const [dateFilter, setDateFilter] = useState<'today' | 'yesterday' | 'custom'>('today');
+  const [dateFilter, setDateFilter] = useState<'all' | 'today' | 'yesterday' | 'custom'>('all');
   const [customDate, setCustomDate] = useState('');
   const [admittedFilter, setAdmittedFilter] = useState<'all' | 'admitted' | 'active'>('all');
 
@@ -60,6 +60,7 @@ export const QueuePage = ({ onVisitClick }: { onVisitClick: (id: string) => void
       if (admittedFilter === 'admitted' && !isAdmitted) return false;
       if (admittedFilter === 'active' && isAdmitted) return false;
 
+      if (dateFilter === 'all') return true;
       if (dateFilter === 'today') return visitDate === today;
       if (dateFilter === 'yesterday') return visitDate === yesterday;
       if (dateFilter === 'custom' && customDate) return visitDate === customDate;
@@ -138,6 +139,12 @@ export const QueuePage = ({ onVisitClick }: { onVisitClick: (id: string) => void
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center bg-muted p-1 rounded-control">
+            <button
+              onClick={() => setDateFilter('all')}
+              className={`px-3 py-1 text-xs rounded-sm transition-colors ${dateFilter === 'all' ? 'bg-background shadow-sm font-medium' : 'hover:bg-background/50'}`}
+            >
+              All
+            </button>
             <button
               onClick={() => setDateFilter('today')}
               className={`px-3 py-1 text-xs rounded-sm transition-colors ${dateFilter === 'today' ? 'bg-background shadow-sm font-medium' : 'hover:bg-background/50'}`}
