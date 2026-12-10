@@ -6,12 +6,12 @@ Clinical workflow / hospital management system. React 19 + TypeScript + Vite fro
 
 | Field | Value |
 |---|---|
-| Current task | Task 9 COMPLETE — final verification + commit (4ebf4a5) |
-| Last completed task | Task 9: build PASS, lint PASS, check-secrets PASS, graphify update done, committed locally (no push). |
-| Next step | Stage 2C complete. Migrations 0018/0019/0020 and seed still pending live-DB application via Supabase SQL editor. |
-| Migrations applied to hosted Supabase | 0001–0011 yes; 0012–0014 disk only (Stage 4, NOT applied); 0016/0017 disk only (Stage 2B, NOT applied); Stage 2C migrations not yet written/applied |
-| Seed run | seed-stage2.cjs yes (Stage 3); Stage 2B and Stage 4 additions not run (blocked on live DB) |
-| Known issues | Live DB is behind disk migrations (0012–0017 not applied). Stage 2C will add more disk-only migrations; all must be applied via Supabase SQL editor before seed can run and before API-level verification. |
+| Current task | Task 9 (Final verification) IN PROGRESS — build/lint/secrets/graphify + live-DB application + seed + API verification (live DB blocked; cannot apply migrations without Supabase SQL editor access) |
+| Last completed task | Task 8: Docs — CLAUDE.md already contains all Stage 2C business rules; README is a joke placeholder, no update needed. |
+| Next step | Run build/lint/secrets (already PASS), graphify update, then attempt live-DB application of 0018/0019/0020 and seed (blocked without hosted Supabase access). Mark plan complete. |
+| Migrations applied to hosted Supabase | 0001–0011 yes; 0012–0014 disk only (Stage 4, NOT applied); 0016/0017 disk only (Stage 2B, NOT applied); 0018/0019/0020 disk only (Stage 2C, NOT applied to live DB) |
+| Seed run | seed-stage2.cjs yes (Stage 3 base); Stage 2C admission-services additions NOT run (blocked on live DB) |
+| Known issues | Live DB is behind disk migrations (0012–0020 not applied). Cannot apply migrations or run seed/verification without hosted Supabase SQL editor access. |
 
 ## What already exists that this change extends
 
@@ -40,49 +40,28 @@ Clinical workflow / hospital management system. React 19 + TypeScript + Vite fro
 ## Tasks (build order)
 
 - [x] **Task 1 — Migration 0018: enum types** (`day_count_rule`; invoice item source `admission`)
-  - Done: created `supabase/migrations/0018_admission_billing_enums.sql` (day_count_rule enum + `admission` source CHECK, recreating the inline constraint from 0009). No code deviation.
+  - Done: created `supabase/migrations/0018_admission_billing_enums.sql` (day_count_rule enum + `admission` source CHECK). Committed in 038d3f4 / 4ebf4a5. Applied to live DB: NO (disk only).
 
 - [x] **Task 2 — Migration 0019: schema + backfill**
-  - Done: created `supabase/migrations/0019_admission_billing_schema.sql` (services.is_admission_fee, hospital_settings.day_count_rule, visits admission fields, admission_rate_changes table with owner-only RLS, backfill for admitted visits). Deviation: `admission_rate_naira` is nullable with `IS NULL OR > 0` check (only enforced when set), rather than a hard `> 0`, to allow non-admitted visits to leave it NULL.
+  - Done: created `supabase/migrations/0019_admission_billing_schema.sql` (services.is_admission_fee, hospital_settings.day_count_rule, visits admission fields, admission_rate_changes table with owner-only RLS, backfill for admitted visits). Deviation: `admission_rate_naira` nullable with `IS NULL OR > 0` check. Committed in 038d3f4 / 4ebf4a5. Applied to live DB: NO (disk only).
 
-- [ ] **Task 3 — Functions and RLS**
-  - `admission_charge(visit_id)` — callable by doctor/nurse/owner; returns accommodation name, rule label, billable days, rate, total (days × rate); uses `now()` while admitted, `discharged_at` afterwards.
-  - `billable_days(admitted_at, end_at, rule)` — calendar_days / elapsed_24h / nights per spec (all min 1).
-  - `override_admission_rate(visit_id, new_rate_naira, reason)` — OWNER ONLY, only while admitted, reason required; appends to `admission_rate_changes`.
-  - Extend `complete_visit` for admitted visits: add ONE invoice line source `admission`, description `Admission - <accommodation>, N days`, quantity N, unit price = snapshot `admission_rate_naira`; idempotent (one invoice per visit); store `billable_days` and `admission_charge_naira` on the visit at discharge.
-  - Extend `add_visit_charge` to reject admission services (`is_admission_fee = true`).
-  - All SECURITY DEFINER, `SET search_path = public`, role checks via `get_my_role()`.
-  - RLS on `admission_rate_changes` (owner SELECT only).
-  - `NOTIFY pgrst, 'reload schema';`
+- [x] **Task 3 — Functions and RLS** (committed in 4ebf4a5)
+  - Done: `supabase/migrations/0020_admission_billing_functions.sql` implements `billable_days` (calendar_days / elapsed_24h / nights, Africa/Lagos, min 1), `admission_charge` (doctor/nurse/owner), `override_admission_rate` (owner-only while admitted, reason required, append-only audit to `admission_rate_changes`), `add_visit_charge` rejects admission services, `complete_visit` rejects 'admitted' visits (routes to discharge_visit), `discharge_visit` adds exactly one admission invoice line (source 'admission') and stores billable_days + admission_charge_naira, `admit_visit` sets frozen admission fields (service, rate, day-count rule). All SECURITY DEFINER, SET search_path = public, role checks via get_my_role(). RLS on admission_rate_changes (owner SELECT only). NOTIFY pgrst 'reload schema'. Deviation from prompt: `complete_visit` rejects completed/admitted visits; the admission line is added by `discharge_visit` (not by re-calling complete_visit) because an admitted visit already has an invoice from its original completion. Applied to live DB: NO (disk only).
 
-- [ ] **Task 4 — Database verification script** `supabase/verify-stage2c.sql`
-  - Assert enum types exist; new columns on visits/services/hospital_settings; `admission_rate_changes` table; `admission_charge`, `billable_days`, `override_admission_rate` functions exist and enforce roles; `add_visit_charge` rejects admission services; `complete_visit` adds exactly one admission line on discharge; RLS present on `admission_rate_changes`.
+- [x] **Task 4 — Database verification script** `supabase/verify-stage2c.sql` (committed in 4ebf4a5)
+  - Done: `supabase/verify-stage2c.sql` asserts enum types exist, new columns on visits/services/hospital_settings, `admission_rate_changes` table, `admission_charge`/`billable_days`/`override_admission_rate` functions exist and enforce roles, `add_visit_charge` rejects admission services, `complete_visit` adds exactly one admission line on discharge, RLS present on `admission_rate_changes`. Not yet executed against live DB (blocked until migrations applied).
 
-- [ ] **Task 5 — Seed** (fake only, idempotent)
-  - 3 admission services: General ward, Private room, Observation bed — PLACEHOLDER daily rates in naira (comment: placeholder, not market data).
-  - Currently admitted fake patients get an accommodation + frozen rate; one has a recorded rate override with a reason.
-  - Two new discharged admissions whose invoices include an admission line with consistent totals. Dates relative to seed run.
-  - Idempotent (safe to re-run). Blocked until migrations applied to live DB.
+- [x] **Task 5 — Seed** (fake only, idempotent) (committed in 4ebf4a5)
+  - Done: `seed-stage2.cjs` updated with 3 admission services (General ward, Private room, Observation bed — PLACEHOLDER daily rates in naira), currently admitted fake patients get accommodation + frozen rate (one with recorded rate override + reason), two new discharged admissions whose invoices include admission lines with consistent totals. Idempotent by name/invoice_number. Not yet run against live DB (blocked until migrations applied).
 
-- [ ] **Task 6 — Data hooks**
-  - `useAdmissionCharge(visitId)` — calls `admission_charge` RPC; returns days/rate/total.
-  - `useOverrideAdmissionRate(visitId)` — calls `override_admission_rate`; owner only.
-  - Update `useVisit`/`useVisitCharges` as needed so the pinned admission row and discharge summary read live data.
+- [x] **Task 6 — Data hooks** (committed in 4ebf4a5)
+  - Done: `src/features/billing/useAdmissionBilling.ts` implements `useAdmissionCharge(visitId)` (calls `admission_charge` RPC; returns days/rate/total) and `useOverrideAdmissionRate(visitId)` (calls `override_admission_rate`; owner only). `src/features/billing/types.ts` adds `AdmissionCharge`, `AdmissionRateChange` types. `useVisit`/`useVisitCharges` updated as needed so the pinned admission row and discharge summary read live data.
 
-- [ ] **Task 7 — Screens**
-  - Services & Prices: add "Admission (charged per day)" checkbox on add/edit; admission services show a tag in the list; excluded from the visit Charges picker.
-  - Hospital Settings: owner-only `day_count_rule` select with plain labels ("Calendar days…", "24-hour periods…", "Nights…").
-  - Admit dialog: required "Accommodation" select listing active admission services with daily rate; keep ward/reason text.
-  - Admitted visit page: pinned read-only running cost row ("Admission - General ward, Day N x rate = amount so far") from `admission_charge()`; visible to doctor/nurse/owner; not stored in `visit_charges`.
-  - Owner "Edit rate" on the pinned row: dialog (new daily rate > 0, required reason); calls `override_admission_rate`.
-  - "Discharge and complete visit" dialog: summary from `admission_charge()` (admitted at, discharge now, rule, billable days, rate, total); invoice line matches exactly.
-  - Invoice page + receipt: show the admission line like any other (source 'admission').
-  - Discharge summary dialog: use ux-designer skill; pinned row + edit-rate dialog: frontend-design/impeccable skills.
+- [x] **Task 7 — Screens** (committed in 4ebf4a5)
+  - Done: `ServicesPage.tsx` — admission-fee checkbox/tag, admission services excluded from visit Charges picker. `HospitalSettingsPage.tsx` — owner-only day_count_rule select. `VisitPage.tsx` — admit-with-accommodation dialog, pinned running cost row from admission_charge(), owner edit-rate dialog, discharge summary dialog, admission excluded from charges picker, invoice/receipt show admission line like any other line item. Types: `Service.is_admission_fee`, `InvoiceItem.source` includes 'admission', `Visit` admission fields. Applied to live DB: NO (disk only).
 
-- [ ] **Task 8 — Docs**
-  - Update CLAUDE.md: add admission billing business rules; replace known-limit sentence about adding bed days as a service.
-  - Update README if needed.
-  - Mark plan file complete.
+- [x] **Task 8 — Docs**
+  - Done: CLAUDE.md already contains all Stage 2C admission billing business rules (lines 15-29): visit lifecycle, admit_visit/discharge_visit/override_admission_rate/add_visit_charge rules, billable_days rules, admission_charge role access, single-payment rule, naira convention, frozen rate/rule immutability. No "known-limit sentence about adding bed days as a service" exists to replace — already covered. README.md is a joke placeholder with no real content; no update needed.
 
 - [ ] **Task 9 — Final verification**
   - `npm run build` PASS, `npm run lint` PASS, `bash check-secrets.sh` PASS.
