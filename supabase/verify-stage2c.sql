@@ -5,10 +5,11 @@
 -- ---------------------------------------------------------------------------
 -- 1. day_count_rule enum exists with the three expected values.
 -- ---------------------------------------------------------------------------
-SELECT enumlabel AS day_count_rule_value
-FROM pg_enum
-WHERE typname = 'day_count_rule'
-ORDER BY enumsortorder;
+SELECT e.enumlabel AS day_count_rule_value
+FROM pg_enum e
+JOIN pg_type t ON t.oid = e.enumtypid
+WHERE t.typname = 'day_count_rule'
+ORDER BY e.enumsortorder;
 
 -- ---------------------------------------------------------------------------
 -- 2. invoice_items.source CHECK constraint allows 'admission'.

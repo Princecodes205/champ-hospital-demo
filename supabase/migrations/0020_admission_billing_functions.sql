@@ -73,6 +73,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
+  v_caller_role user_role;
   v_service_name TEXT;
   v_rate INTEGER;
   v_rule day_count_rule;
@@ -83,6 +84,12 @@ DECLARE
   v_total INTEGER;
   v_rule_label TEXT;
 BEGIN
+  -- Role check: doctor/nurse/owner only. Pharmacist cannot call.
+  SELECT get_my_role() INTO v_caller_role;
+  IF v_caller_role NOT IN ('doctor', 'nurse', 'owner') THEN
+    RAISE EXCEPTION 'Unauthorized: only doctor, nurse or owner can view admission charges.';
+  END IF;
+
   SELECT s.name,
          v.admission_rate_naira,
          v.admission_day_rule,

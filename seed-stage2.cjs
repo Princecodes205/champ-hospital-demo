@@ -329,6 +329,7 @@ async function seed() {
         unit_price_naira: svc.unit_price_naira,
         is_visit_fee: svc.is_visit_fee,
         is_active: svc.is_active,
+        is_admission_fee: svc.is_admission_fee ?? false,
       },
       { onConflict: "name" },
     );
