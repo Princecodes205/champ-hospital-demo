@@ -43,8 +43,8 @@ export function httpError(status: number, code: string, message: string): HttpEr
 }
 
 // Request id helper for log correlation (never a secret).
-function requestId(req: Request): string {
-  const rid = req.headers.get('x-request-id') || crypto.randomUUID();
+function requestId(req?: Request): string {
+  const rid = req?.headers.get('x-request-id') || crypto.randomUUID();
   return rid.length > 32 ? rid.slice(0, 32) : rid;
 }
 
@@ -71,8 +71,10 @@ export function json(body: unknown, status: number, _req?: Request): Response {
 }
 
 // OPTIONS preflight response.
+// Status 200 (not 204): the Supabase gateway rejects HTTP 204 on OPTIONS
+// preflight before function code runs, which surfaces as EDGE_FUNCTION_ERROR 500.
 export function optionsResponse(_req?: Request): Response {
-  return new Response('ok', { status: 204, headers: corsHeaders });
+  return new Response('ok', { status: 200, headers: corsHeaders });
 }
 
 // Verify that the caller of this Edge Function is an active owner.

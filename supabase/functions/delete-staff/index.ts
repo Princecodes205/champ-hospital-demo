@@ -1,29 +1,21 @@
+// @ts-ignore - Edge Function runs in Deno, esm.sh import resolved at deploy time
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-
-const corsHeaders: Record<string, string> = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-
-function json(body: unknown, status: number): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-  });
-}
-
-function optionsResponse(): Response {
-  return new Response('ok', { status: 200, headers: corsHeaders });
-}
+import {
+  json,
+  log,
+  optionsResponse,
+  verifyOwner,
+  HttpError,
+} from '../_shared/mod.ts';
 
 Deno.serve(async (req) => {
   const fn = 'delete-staff';
 
   if (req.method === 'OPTIONS') {
-    return optionsResponse();
+    return optionsResponse(req);
   }
   if (req.method !== 'POST') {
+    log(fn, 405, 'METHOD_NOT_ALLOWED');
     return json({ error: 'Method not allowed.' }, 405);
   }
 
@@ -31,44 +23,41 @@ Deno.serve(async (req) => {
   try {
     body = await req.json();
   } catch {
+    log(fn, 400, 'INVALID_REQUEST_BODY');
     return json({ error: 'Invalid request body.' }, 400);
   }
 
   const { userId } = body;
 
   if (!userId || typeof userId !== 'string') {
+    log(fn, 400, 'MISSING_REQUIRED_FIELDS');
     return json({ error: 'User id is required.' }, 400);
   }
 
   const serviceClient = createClient(
+    // @ts-ignore - Deno env available at Edge Function runtime
     Deno.env.get('SUPABASE_URL') || '',
+    // @ts-ignore
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
   );
 
-  const authHeader = req.headers.get('Authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return json({ error: 'Missing authorization header.' }, 401);
+  // Verify the caller is an active owner (shared helper, sole gatekeeper —
+  // identical to create-staff).
+  let callerUserId: string;
+  try {
+    callerUserId = await verifyOwner(req, serviceClient);
+  } catch (err) {
+    if (err instanceof HttpError) {
+      log(fn, err.status, err.code);
+      return json({ error: err.message }, err.status);
+    }
+    log(fn, 500, 'OWNER_CHECK_FAILED');
+    return json({ error: 'Owner check failed.' }, 500);
   }
 
-  const token = authHeader.slice('Bearer '.length);
-  const { data, error } = await serviceClient.auth.getUser(token);
-  if (error || !data?.user) {
-    return json({ error: 'Not signed in.' }, 401);
-  }
-
-  const callerUserId = data.user.id;
-
-  const { data: profile, error: profileError } = await serviceClient
-    .from('profiles')
-    .select('role, is_active')
-    .eq('id', callerUserId)
-    .single();
-
-  if (profileError || !profile || profile.role !== 'owner' || !profile.is_active) {
-    return json({ error: 'Forbidden: Only active owners can perform this action.' }, 403);
-  }
-
+  // Owner cannot delete their own account.
   if (userId === callerUserId) {
+    log(fn, 403, 'SELF_DELETE', req, { userId });
     return json({ error: 'You cannot delete your own account.' }, 403);
   }
 
@@ -79,9 +68,11 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (targetError) {
+    log(fn, 500, 'USER_LOOKUP_FAILED', req, { userId });
     return json({ error: 'User lookup failed.' }, 500);
   }
   if (!targetProfile) {
+    log(fn, 404, 'USER_NOT_FOUND', req, { userId });
     return json({ error: 'User not found.' }, 404);
   }
 
@@ -94,9 +85,11 @@ Deno.serve(async (req) => {
       .eq('is_active', true);
 
     if (ownersError) {
+      log(fn, 500, 'OWNER_COUNT_FAILED', req, { userId });
       return json({ error: 'Unable to verify owner count.' }, 500);
     }
     if (!owners || owners.length <= 1) {
+      log(fn, 403, 'LAST_OWNER', req, { userId });
       return json({ error: 'Cannot delete the last owner account.' }, 403);
     }
   }
@@ -156,10 +149,8 @@ Deno.serve(async (req) => {
 
   const results = await Promise.all(linkedChecks);
   if (results.some((r) => r.exists)) {
-    return json(
-      { error: 'This staff member has records. Deactivate instead.' },
-      409,
-    );
+    log(fn, 409, 'HAS_LINKED_RECORDS', req, { userId });
+    return json({ error: 'This staff member has records. Deactivate instead.' }, 409);
   }
 
   const { error: profileDeleteError } = await serviceClient
@@ -168,6 +159,7 @@ Deno.serve(async (req) => {
     .eq('id', userId);
 
   if (profileDeleteError) {
+    log(fn, 500, 'PROFILE_DELETE_FAILED', req, { userId });
     return json({ error: 'Failed to delete staff profile.' }, 500);
   }
 
@@ -176,8 +168,10 @@ Deno.serve(async (req) => {
   );
 
   if (authDeleteError) {
+    log(fn, 500, 'AUTH_DELETE_FAILED', req, { userId });
     return json({ error: 'Failed to delete auth account.' }, 500);
   }
 
+  log(fn, 200, 'SUCCESS', req, { userId });
   return json({ success: true }, 200);
 });
