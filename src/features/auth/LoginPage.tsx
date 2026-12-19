@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { Button, Input } from '../../components/ui';
+import { Button, Input, PasswordInput } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
+import { usernameToEmail } from '../../lib/staffAuth';
 
 export const LoginPage = ({ onAuthSuccess }: { onAuthSuccess: (user: any) => void }) => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -15,7 +15,7 @@ export const LoginPage = ({ onAuthSuccess }: { onAuthSuccess: (user: any) => voi
     setError(null);
 
     try {
-      const email = `${username.toLowerCase()}@staff.champhospital.internal`;
+      const email = usernameToEmail(username);
       const { data, error: authError } = await supabase.auth.signInWithPassword({
         email,
         password,
@@ -78,23 +78,13 @@ export const LoginPage = ({ onAuthSuccess }: { onAuthSuccess: (user: any) => voi
             onChange={(e) => setUsername(e.target.value)}
             required
           />
-          <div className="relative">
-            <Input
-              label="Password"
-              type={showPassword ? 'text' : 'password'}
-              placeholder="Enter your password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <button
-              type="button"
-              onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-9 text-xs text-primary hover:underline"
-            >
-              {showPassword ? 'Hide' : 'Show'}
-            </button>
-          </div>
+          <PasswordInput
+            label="Password"
+            placeholder="Enter your password"
+            value={password}
+            onValueChange={(e) => setPassword(e)}
+            required
+          />
 
           {error && (
             <div className="p-3 rounded-control bg-red-50 text-red-600 text-xs font-medium border border-red-100">
