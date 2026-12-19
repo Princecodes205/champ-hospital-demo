@@ -1,0 +1,8 @@
+[functions.reset-staff-password]
+verify_jwt = false
+
+[functions.toggle-staff-status]
+verify_jwt = false
+
+[functions.delete-staff]
+verify_jwt = false

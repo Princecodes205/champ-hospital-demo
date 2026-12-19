@@ -1,21 +1,31 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import {
-  json,
-  log,
-  optionsResponse,
-  verifyOwner,
-  validatePassword,
-} from '../_shared/mod.ts';
+
+// CORS headers shared across all responses (success and error).
+const corsHeaders: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+
+function json(body: unknown, status: number): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
+
+function optionsResponse(): Response {
+  return new Response('ok', { status: 200, headers: corsHeaders });
+}
 
 Deno.serve(async (req) => {
   const fn = 'reset-staff-password';
 
-  // Handle CORS preflight.
+  // Handle CORS preflight first, before auth or body parsing.
   if (req.method === 'OPTIONS') {
-    return optionsResponse(req);
+    return optionsResponse();
   }
   if (req.method !== 'POST') {
-    log(fn, 405, 'METHOD_NOT_ALLOWED');
     return json({ error: 'Method not allowed.' }, 405);
   }
 
@@ -23,73 +33,75 @@ Deno.serve(async (req) => {
   try {
     body = await req.json();
   } catch {
-    log(fn, 400, 'INVALID_REQUEST_BODY');
     return json({ error: 'Invalid request body.' }, 400);
   }
 
   const { userId, password } = body;
 
   if (!userId || !password) {
-    log(fn, 400, 'MISSING_REQUIRED_FIELDS');
     return json({ error: 'User id and password are required.' }, 400);
   }
 
-  const passwordCheck = validatePassword(password);
-  if (!passwordCheck.ok) {
-    log(fn, 400, passwordCheck.code);
-    return json({ error: passwordCheck.message }, 400);
+  if (typeof password !== 'string' || password.length < 8) {
+    return json({ error: 'Password must be at least 8 characters.' }, 400);
   }
 
-  // Verify the caller is an active owner (shared helper, sole gatekeeper).
   const serviceClient = createClient(
     Deno.env.get('SUPABASE_URL') || '',
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
   );
-  let callerUserId: string;
-  try {
-    callerUserId = await verifyOwner(req, serviceClient);
-  } catch (err) {
-    if (err && typeof err.status === 'number' && err.code) {
-      log(fn, err.status, err.code);
-      return json({ error: err.message }, err.status);
-    }
-    log(fn, 500, 'OWNER_CHECK_FAILED');
-    return json({ error: 'Owner check failed.' }, 500);
+
+  // Verify the caller is an active owner.
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return json({ error: 'Missing authorization header.' }, 401);
   }
 
-  // Owner cannot reset their own password through this endpoint (use the owner
-  // password-reset flow instead).
+  const token = authHeader.slice('Bearer '.length);
+  const { data, error } = await serviceClient.auth.getUser(token);
+  if (error || !data?.user) {
+    return json({ error: 'Not signed in.' }, 401);
+  }
+
+  const callerUserId = data.user.id;
+
+  const { data: profile, error: profileError } = await serviceClient
+    .from('profiles')
+    .select('role, is_active')
+    .eq('id', callerUserId)
+    .single();
+
+  if (profileError || !profile || profile.role !== 'owner' || !profile.is_active) {
+    return json({ error: 'Forbidden: Only active owners can perform this action.' }, 403);
+  }
+
+  // Owner cannot reset their own password through this endpoint.
   if (userId === callerUserId) {
-    log(fn, 403, 'FORBIDDEN_SELF_RESET');
     return json({ error: 'You cannot reset your own password here.' }, 403);
   }
 
   // Confirm the target staff account exists before resetting its password.
-  const { data: profile, error: profileError } = await serviceClient
+  const { data: targetProfile, error: targetError } = await serviceClient
     .from('profiles')
     .select('id, username, role, is_active')
     .eq('id', userId)
     .maybeSingle();
 
-  if (profileError) {
-    log(fn, 500, 'PROFILE_LOOKUP_FAILED');
+  if (targetError) {
     return json({ error: 'User lookup failed.' }, 500);
   }
-  if (!profile) {
-    log(fn, 404, 'USER_NOT_FOUND');
+  if (!targetProfile) {
     return json({ error: 'User not found.' }, 404);
   }
 
-  const { error } = await serviceClient.auth.admin.updateUserById(userId, { password });
-  if (error) {
-    log(fn, 400, 'RESET_PASSWORD_FAILED', req, { code: error?.code });
-    const msg = String(error.message || '');
+  const { error: updateError } = await serviceClient.auth.admin.updateUserById(userId, { password });
+  if (updateError) {
+    const msg = String(updateError.message || '');
     if (msg.includes('too short') || msg.includes('weak') || msg.includes('password')) {
       return json({ error: 'Password does not meet the password policy.' }, 400);
     }
     return json({ error: 'Failed to reset password.' }, 400);
   }
 
-  log(fn, 200, 'SUCCESS', req, { userId, username: profile.username, role: profile.role });
   return json({ success: true }, 200);
 });
