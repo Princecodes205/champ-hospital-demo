@@ -156,6 +156,12 @@ export const useVisit = (visitId: string) => {
       queryClient.invalidateQueries({ queryKey: ['visits', 'queue'] });
       queryClient.invalidateQueries({ queryKey: ['visit-consultation', visitId] });
       queryClient.invalidateQueries({ queryKey: ['visit-prescriptions', visitId] });
+      // The visit completion created an invoice (and admission invoice line).
+      // Refetch invoice/billing/pharmacy queries so the totals/drug lines show.
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['invoice'] });
+      queryClient.invalidateQueries({ queryKey: ['billing-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['pharmacy', 'queue'] });
     },
   });
 

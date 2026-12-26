@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Table,
   Badge,
@@ -16,6 +17,7 @@ import type { StockStatus } from '../types';
  * Columns: drug / strength / form / count / unit price / reorder level / status / nearest expiry.
  */
 export const StockListPage = () => {
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState<string | null>(null);
   const isOwner = (window as any).userRole === 'owner';
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
@@ -114,8 +116,18 @@ export const StockListPage = () => {
       {isLoading ? (
         <LoadingSpinner />
       ) : error ? (
-        <div className="p-4 border border-destructive/30 bg-destructive/5 rounded-card text-destructive text-sm">
+        <div className="p-4 border border-destructive/30 bg-destructive/5 rounded-card text-destructive text-sm space-y-2">
           <strong>Error loading stock:</strong> {error.message}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setPage(1);
+              queryClient.invalidateQueries({ queryKey: ['stock', 'overview'] });
+            }}
+          >
+            Retry
+          </Button>
         </div>
       ) : (rows?.length ?? 0) === 0 ? (
         <EmptyState

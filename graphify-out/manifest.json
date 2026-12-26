@@ -270,9 +270,9 @@
     "semantic_hash": ""
   },
   "src/features/pharmacy/pages/StockListPage.tsx": {
-    "mtime": 1795538936.818306,
-    "seen": 1795539033.654375,
-    "ast_hash": "b826b1ef6e13ad48eccbe273bddcf7f8",
+    "mtime": 1798315619.4170692,
+    "seen": 1798315852.1925344,
+    "ast_hash": "4fe4c8f4d4676a0d1addcc09f0df3736",
     "semantic_hash": ""
   },
   "src/features/pharmacy/pages/index.ts": {
@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "src/features/staff/StaffPage.tsx": {
-    "mtime": 1797681085.14526,
-    "seen": 1797697916.140527,
-    "ast_hash": "77c9948c25351c292aef9fdb470612d2",
+    "mtime": 1798313487.6467612,
+    "seen": 1798313898.596212,
+    "ast_hash": "f0d87875a98cd77a127ad2344ec91b5b",
     "semantic_hash": ""
   },
   "src/features/visits/QueuePage.tsx": {
@@ -306,9 +306,9 @@
     "semantic_hash": ""
   },
   "src/features/visits/VisitPage.tsx": {
-    "mtime": 1796036497.4937868,
-    "seen": 1796036776.4995103,
-    "ast_hash": "8369be86ac4ff1ed9440766afac62c6a",
+    "mtime": 1798315461.5670657,
+    "seen": 1798315852.1947024,
+    "ast_hash": "ecc9e1b1e4e67bee0b6b874be148a2c0",
     "semantic_hash": ""
   },
   "src/features/visits/index.ts": {
@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "src/features/visits/useVisit.ts": {
-    "mtime": 1796647866.201094,
-    "seen": 1796650180.8912532,
-    "ast_hash": "a1773e2aa09520a77f266af98d186e1d",
+    "mtime": 1798315437.8408496,
+    "seen": 1798315852.1958477,
+    "ast_hash": "8fdc1e916b30cfe423ec75eb9e385402",
     "semantic_hash": ""
   },
   "src/features/visits/useVisitQueue.ts": {
@@ -378,15 +378,15 @@
     "semantic_hash": "660c8d4f4ef682ab7243e3637c3bb2ed"
   },
   "supabase/functions/create-staff/index.ts": {
-    "mtime": 1796990679.2797096,
-    "seen": 1797697916.1438544,
-    "ast_hash": "8301b5f3ca569b6add93f12f056ca36b",
+    "mtime": 1798313206.0426,
+    "seen": 1798313898.6007771,
+    "ast_hash": "682e1b650d1b7fd794999d84b566e5ab",
     "semantic_hash": ""
   },
   "supabase/functions/reset-staff-password/index.ts": {
-    "mtime": 1797699351.7726867,
-    "seen": 1797700794.1133115,
-    "ast_hash": "b15c07060c6c70dbb6a2498a75779396",
+    "mtime": 1798313185.7289517,
+    "seen": 1798313898.6007838,
+    "ast_hash": "ace10c72cf41feea556ee3b9bdf7e308",
     "semantic_hash": ""
   },
   "supabase/functions/toggle-staff-status/index.ts": {
@@ -684,9 +684,9 @@
     "semantic_hash": ""
   },
   "supabase/functions/delete-staff/index.ts": {
-    "mtime": 1797699373.3344648,
-    "seen": 1797700794.1133077,
-    "ast_hash": "5ea66027b6b63d9bc1e39d936e4c9896",
+    "mtime": 1798308363.7879446,
+    "seen": 1798313898.600781,
+    "ast_hash": "c4b5ba3bd4ffc69face2108701a8f233",
     "semantic_hash": ""
   },
   "CLAUDE_STAFF_FIX_PLAN.md": {
@@ -699,6 +699,24 @@
     "mtime": 1796990174.73489,
     "seen": 1797697916.1457808,
     "ast_hash": "7b793c39aa44a8a7b5cec79b828cc3b2",
+    "semantic_hash": ""
+  },
+  "src/lib/passwordRules.ts": {
+    "mtime": 1798313461.553763,
+    "seen": 1798313898.5987904,
+    "ast_hash": "304e1cd20db60ee70df1fca86ea76bd5",
+    "semantic_hash": ""
+  },
+  "src/lib/staffFunctions.ts": {
+    "mtime": 1798313679.079741,
+    "seen": 1798313898.599353,
+    "ast_hash": "1b5bf49112ef4fc1b84fc28577daa4a3",
+    "semantic_hash": ""
+  },
+  "CLAUDE_STOCK_FIX_PLAN.md": {
+    "mtime": 1798314811.5558283,
+    "seen": 1798315852.2049332,
+    "ast_hash": "91bc4f878b8196c3861d29610d36cc65",
     "semantic_hash": ""
   },
   "package-lock.json": {

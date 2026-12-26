@@ -482,6 +482,12 @@ export const VisitPage = ({
       await queryClient.invalidateQueries({ queryKey: ['visit', visitId] });
       await queryClient.invalidateQueries({ queryKey: ['visit-consultation', visitId] });
       await queryClient.invalidateQueries({ queryKey: ['visit-prescriptions', visitId] });
+      // Belt and braces: invoice/billing queries are also invalidated in
+      // useVisit.ts onSuccess, but re-invalidate here so the invoice page
+      // reflects new drug lines/total immediately.
+      await queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      await queryClient.invalidateQueries({ queryKey: ['invoice'] });
+      await queryClient.invalidateQueries({ queryKey: ['billing-summary'] });
 
       addToast("Visit completed successfully!", "success");
     } catch (err: any) {
@@ -961,6 +967,11 @@ export const VisitPage = ({
                         <span className="text-xs text-muted-foreground">
                           {drug?.strength || ""} · {drug?.form || ""}
                         </span>
+                        {drug && drug.unit_price_naira === 0 && (
+                          <span className="text-xs font-medium text-destructive">
+                            No price set
+                          </span>
+                        )}
                       </div>
                       <div className="flex flex-col md:flex-row md:gap-3 gap-2 w-full md:w-auto min-w-[120px]">
                         <Input
