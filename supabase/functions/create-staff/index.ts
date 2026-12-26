@@ -114,13 +114,30 @@ Deno.serve(async (req) => {
       user_metadata: { username: normalizedUsername },
     });
     if (createError) {
-      log(fn, 400, 'CREATE_AUTH_USER_FAILED', req, { code: createError?.code, status: createError?.status });
+      const code = String(createError?.code || '');
+      const status = Number(createError?.status || 0);
       const msg = String(createError?.message || '');
+
+      // Supabase's weak_password error carries a structured "reasons" list.
+      if (code === 'weak_password') {
+        const reasons = Array.isArray(createError?.reasons) ? createError.reasons : [];
+        log(fn, 400, 'WEAK_PASSWORD', req, { username: normalizedUsername, code, status, reasonsCount: reasons.length });
+        return json(
+          {
+            error: buildWeakPasswordMessage(reasons),
+            code: 'weak_password',
+            reasons,
+          },
+          400,
+        );
+      }
+
       if (msg.includes('already exists') || msg.includes('duplicate')) {
-        log(fn, 409, 'USERNAME_TAKEN', req, { username: normalizedUsername });
+        log(fn, 409, 'USERNAME_TAKEN', req, { username: normalizedUsername, code, status });
         return json({ error: `Username '${username}' is already taken.` }, 409);
       }
-      return json({ error: createError.message }, 400);
+      log(fn, 400, 'CREATE_AUTH_USER_FAILED', req, { code, status });
+      return json({ error: msg || 'Auth user creation failed.' }, 400);
     }
     if (!data?.user) {
       log(fn, 500, 'CREATE_AUTH_USER_NO_USER');
@@ -161,3 +178,28 @@ Deno.serve(async (req) => {
   log(fn, 201, 'SUCCESS', req, { userId: authUser.user.id, username: normalizedUsername, role });
   return json({ id: authUser.user.id }, 201);
 });
+
+// Build a human-readable message from Supabase's weak_password reasons list.
+function buildWeakPasswordMessage(reasons: unknown[]): string {
+  const parts: string[] = [];
+  for (const reason of reasons) {
+    const r = String(reason || '').toLowerCase();
+    if (r.includes('length') || r.includes('too short') || r.includes('min')) {
+      parts.push('at least 8 characters');
+    } else if (r.includes('upper') || r.includes('uppercase')) {
+      parts.push('an uppercase letter');
+    } else if (r.includes('lower') || r.includes('lowercase')) {
+      parts.push('a lowercase letter');
+    } else if (r.includes('digit') || r.includes('number')) {
+      parts.push('a number');
+    } else if (r.includes('symbol') || r.includes('special') || /[^a-z0-9 ]/.test(r)) {
+      parts.push('a symbol');
+    } else if (r) {
+      parts.push(r);
+    }
+  }
+  if (parts.length === 0) {
+    return 'Password does not meet the password policy.';
+  }
+  return `Password must be ${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}.`;
+}

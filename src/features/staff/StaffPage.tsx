@@ -1,6 +1,8 @@
 import React, { useState, useCallback } from 'react';
 import { Button, Input, Table, Badge, Dialog, LoadingSpinner, PasswordInput, useToast } from '../../components/ui';
 import { supabase } from '../../lib/supabase';
+import { invokeStaffFunction } from '../../lib/staffFunctions';
+import { checkPasswordRules, generateSecurePassword } from '../../lib/passwordRules';
 import type { Profile } from '../../lib/supabase';
 
 export const StaffPage = () => {
@@ -18,15 +20,12 @@ export const StaffPage = () => {
   const [resetPasswordTarget, setResetPasswordTarget] = useState<string | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
-  const [resetError, setResetError] = useState<string | null>(null);
-  const [addError, setAddError] = useState<string | null>(null);
   const { addToast } = useToast();
 
   // Delete staff state (GitHub-style confirmation modal).
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; username: string } | null>(null);
   const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const ROLE_LABELS: Record<string, string> = {
     owner: 'Owner',
@@ -35,95 +34,10 @@ export const StaffPage = () => {
     pharmacist: 'Pharmacist',
   };
 
-  const MIN_PASSWORD_LENGTH = 8;
-
-  const LOWER = 'abcdefghijklmnopqrstuvwxyz';
-  const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const DIGITS = '0123456789';
-  // Supabase Auth password policy requires at least one symbol; avoid look-alikes.
-  const SYMBOLS = '!@#$%^&*()_+-=[]{}|;:,.<>?/';
-  const ALL = LOWER + UPPER + DIGITS + SYMBOLS;
-
   const generatePassword = useCallback((): string => {
-    // Guarantee one character from each class required by Supabase Auth policy,
-    // then fill the rest from the combined look-alike-free alphabet.
-    const pw = [
-      LOWER[Math.floor(Math.random() * LOWER.length)],
-      UPPER[Math.floor(Math.random() * UPPER.length)],
-      DIGITS[Math.floor(Math.random() * DIGITS.length)],
-      SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)],
-    ];
-    for (let i = pw.length; i < 12; i++) {
-      pw.push(ALL[Math.floor(Math.random() * ALL.length)]);
-    }
-    // Shuffle so the required classes are not always in fixed positions.
-    return pw.sort(() => Math.random() - 0.5).join('');
+    // Cryptographically secure random source (NOT Math.random).
+    return generateSecurePassword();
   }, []);
-
-  // supabase-js wraps non-2xx Edge Function responses in a generic
-  // "Edge Function returned a non-2xx status code" error. The function's real
-  // JSON body ({ error: "..." }) can arrive as err.body (object OR raw string),
-  // err.data, err.error, or err.error.context. Parse all of them so users see
-  // the actual reason rather than the generic wrapper.
-  const extractEdgeFunctionError = useCallback(
-    async (err: any): Promise<string> => {
-      const candidates: any[] = [];
-      if (err?.body) candidates.push(err.body);
-      if (err?.data) candidates.push(err.data);
-      if (err?.error) candidates.push(err.error);
-      if (err?.error?.context) candidates.push(err.error.context);
-
-      for (const c of candidates) {
-        if (c == null) continue;
-
-        if (typeof c.json === 'function') {
-          try {
-            const parsed = await c.json();
-            if (parsed && typeof parsed === 'object') {
-              if (parsed.error) return String(parsed.error);
-              if (parsed.message) return String(parsed.message);
-              return String(parsed);
-            }
-            return String(parsed);
-          } catch {
-            /* not parseable JSON, try next candidate */
-          }
-        }
-
-        if (typeof c === 'string') {
-          try {
-            const parsed = JSON.parse(c);
-            if (parsed && typeof parsed === 'object') {
-              if (parsed.error) return String(parsed.error);
-              if (parsed.message) return String(parsed.message);
-              return String(parsed);
-            }
-            return c;
-          } catch {
-            return c;
-          }
-        }
-
-        if (typeof c === 'object' && !Array.isArray(c)) {
-          if (c.error) return String(c.error);
-          if (c.message) return String(c.message);
-          const asText = JSON.stringify(c);
-          if (asText && asText !== '{}' && asText.length > 2) {
-            return asText;
-          }
-        }
-
-        if (typeof c === 'string' || typeof c === 'number') {
-          return String(c);
-        }
-      }
-
-      const status = err?.status;
-      const fallback = err?.message || 'Failed.';
-      return status ? `[${status}] ${fallback}` : fallback;
-    },
-    [],
-  );
 
   const fetchStaff = async () => {
     const { data, error } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
@@ -142,40 +56,41 @@ export const StaffPage = () => {
 
   const handleAddStaff = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setAddError(null);
     setIsAdding(true);
 
-    // Client-side validation matching the Edge Function policy (≥ 8 chars).
-    if (newStaff.password.length < MIN_PASSWORD_LENGTH) {
-      setAddError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    // Client-side validation: all password rules must be met before submitting.
+    if (!newStaff.username || !newStaff.full_name || !newStaff.role) {
+      addToast('Username, full name and role are required.', 'error');
       setIsAdding(false);
       return;
     }
-    if (!newStaff.username || !newStaff.full_name || !newStaff.role) {
-      setAddError('Username, full name and role are required.');
+    const { unmet } = checkPasswordRules(newStaff.password);
+    if (unmet.length > 0) {
+      addToast('Password does not meet all rules. Fix the items marked below.', 'error');
       setIsAdding(false);
       return;
     }
 
-    try {
-      const { error } = await supabase.functions.invoke('create-staff', {
-        body: newStaff,
-      });
-      if (error) throw error;
+    const result = await invokeStaffFunction('create-staff', {
+      username: newStaff.username,
+      password: newStaff.password,
+      full_name: newStaff.full_name,
+      role: newStaff.role,
+    });
+
+    if (result.ok) {
       await fetchStaff();
       setIsAddOpen(false);
       setNewStaff({ username: '', password: '', full_name: '', role: 'doctor' });
       setGeneratedPassword(null);
       addToast('Staff member added successfully.', 'success');
-    } catch (err: any) {
-      setAddError(await extractEdgeFunctionError(err));
-    } finally {
-      setIsAdding(false);
+    } else {
+      addToast(result.message, 'error');
     }
+    setIsAdding(false);
   };
 
   const openResetPassword = (id: string) => {
-    setResetError(null);
     setResetPassword('');
     setGeneratedPassword(null);
     setResetPasswordTarget(id);
@@ -199,29 +114,29 @@ export const StaffPage = () => {
 
   const handleResetPassword = async (e: React.FormEvent<HTMLFormElement>) => {
     e?.preventDefault?.();
-    setResetError(null);
 
     if (!resetPasswordTarget) return;
-    if (resetPassword.length < MIN_PASSWORD_LENGTH) {
-      setResetError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+    const { unmet } = checkPasswordRules(resetPassword);
+    if (unmet.length > 0) {
+      addToast('Password does not meet all rules. Fix the items marked below.', 'error');
       return;
     }
 
     setResettingPwdId(resetPasswordTarget);
-    try {
-      const { error } = await supabase.functions.invoke('reset-staff-password', {
-        body: { userId: resetPasswordTarget, password: resetPassword },
-      });
-      if (error) throw error;
+    const result = await invokeStaffFunction('reset-staff-password', {
+      userId: resetPasswordTarget,
+      password: resetPassword,
+    });
+    setResettingPwdId(null);
+
+    if (result.ok) {
       setResetPasswordOpen(false);
       setResetPasswordTarget(null);
       setGeneratedPassword(null);
       setResetPassword('');
       addToast('Password reset successfully.', 'success');
-    } catch (err: any) {
-      setResetError(await extractEdgeFunctionError(err));
-    } finally {
-      setResettingPwdId(null);
+    } else {
+      addToast(result.message, 'error');
     }
   };
 
@@ -230,7 +145,6 @@ export const StaffPage = () => {
     setResetPasswordTarget(null);
     setResetPassword('');
     setGeneratedPassword(null);
-    setResetError(null);
   };
 
   const handleToggleStatus = (id: string) => {
@@ -250,22 +164,21 @@ export const StaffPage = () => {
 
     const newStatus = !target.is_active;
     setTogglingStatusId(id);
-    try {
-      const { error } = await supabase.functions.invoke('toggle-staff-status', {
-        body: { userId: id, is_active: newStatus },
-      });
-      if (error) throw error;
+    const result = await invokeStaffFunction('toggle-staff-status', {
+      userId: id,
+      is_active: newStatus,
+    });
+    setTogglingStatusId(null);
+
+    if (result.ok) {
       await fetchStaff();
       addToast(`Account ${newStatus ? 'deactivated' : 'activated'} successfully.`, 'success');
-    } catch (err: any) {
-      addToast(await extractEdgeFunctionError(err), 'error');
-    } finally {
-      setTogglingStatusId(null);
+    } else {
+      addToast(result.message, 'error');
     }
   };
 
   const openDelete = (id: string, username: string) => {
-    setDeleteError(null);
     setDeleteConfirmInput('');
     setDeleteTarget({ id, username });
   };
@@ -274,27 +187,24 @@ export const StaffPage = () => {
     setDeleteTarget(null);
     setDeleteConfirmInput('');
     setDeletingId(null);
-    setDeleteError(null);
   };
 
   const handleDelete = async () => {
     const target = deleteTarget;
     if (!target) return;
     if (deletingId === target.id) return; // double-click guard
-    setDeleteError(null);
     setDeletingId(target.id);
-    try {
-      const { error } = await supabase.functions.invoke('delete-staff', {
-        body: { userId: target.id },
-      });
-      if (error) throw error;
+    const result = await invokeStaffFunction('delete-staff', {
+      userId: target.id,
+    });
+    setDeletingId(null);
+
+    if (result.ok) {
       closeDelete();
       await fetchStaff();
       addToast(`Staff member "${target.username}" deleted successfully.`, 'success');
-    } catch (err: any) {
-      setDeleteError(await extractEdgeFunctionError(err));
-    } finally {
-      setDeletingId(null);
+    } else {
+      addToast(result.message, 'error');
     }
   };
 
@@ -390,11 +300,6 @@ export const StaffPage = () => {
       {/* Add Staff dialog */}
       <Dialog isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} title="Add New Staff">
         <form onSubmit={handleAddStaff} className="space-y-4">
-          {addError && (
-            <div className="p-3 rounded-control bg-red-50 text-red-600 text-xs font-medium border border-red-100">
-              {addError}
-            </div>
-          )}
           <Input
             label="Full Name"
             value={newStaff.full_name}
@@ -409,12 +314,13 @@ export const StaffPage = () => {
           />
           <PasswordInput
             label="Password"
-            minLength={MIN_PASSWORD_LENGTH}
+            minLength={8}
             value={newStaff.password}
             onValueChange={(e) => setNewStaff({ ...newStaff, password: e })}
             required
             className="w-full"
           />
+          <PasswordRulesChecklist password={newStaff.password} />
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -454,10 +360,12 @@ export const StaffPage = () => {
               <option value="pharmacist">Pharmacist</option>
             </select>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Password must be at least {MIN_PASSWORD_LENGTH} characters.
-          </p>
-          <Button type="submit" className="w-full" isLoading={isAdding}>
+          <Button
+            type="submit"
+            className="w-full"
+            isLoading={isAdding}
+            disabled={!allAddFieldsValid(newStaff)}
+          >
             Create Account
           </Button>
         </form>
@@ -470,19 +378,15 @@ export const StaffPage = () => {
         title={resetPasswordTarget ? 'Reset password' : ''}
       >
         <form onSubmit={handleResetPassword} className="space-y-4">
-          {resetError && (
-            <div className="p-3 rounded-control bg-red-50 text-red-600 text-xs font-medium border border-red-100">
-              {resetError}
-            </div>
-          )}
           <PasswordInput
             label="New password"
-            minLength={MIN_PASSWORD_LENGTH}
+            minLength={8}
             value={resetPassword}
             onValueChange={(e) => setResetPassword(e)}
             required
             className="w-full"
           />
+          <PasswordRulesChecklist password={resetPassword} />
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -506,18 +410,15 @@ export const StaffPage = () => {
             )}
           </div>
           {generatedPassword && (
-              <div className="p-3 rounded-control bg-amber-50 text-amber-700 text-xs font-medium border border-amber-100">
-                Showing the generated password once. Copy it now — this password will not be shown again.
-              </div>
-            )}
-            <p className="text-xs text-muted-foreground">
-              Password must be at least {MIN_PASSWORD_LENGTH} characters.
-            </p>
+            <div className="p-3 rounded-control bg-amber-50 text-amber-700 text-xs font-medium border border-amber-100">
+              Showing the generated password once. Copy it now — this password will not be shown again.
+            </div>
+          )}
           <div className="flex gap-2">
             <Button type="button" variant="ghost" onClick={handleCloseResetDialog} disabled={resettingPwdId === resetPasswordTarget}>
               Cancel
             </Button>
-            <Button type="submit" className="w-full" isLoading={resettingPwdId === resetPasswordTarget}>
+            <Button type="submit" className="w-full" isLoading={resettingPwdId === resetPasswordTarget} disabled={!allResetRulesMet(resetPassword)}>
               Reset password
             </Button>
           </div>
@@ -548,11 +449,6 @@ export const StaffPage = () => {
       {/* Delete staff confirmation dialog */}
       <Dialog isOpen={deleteTarget !== null} onClose={closeDelete} title="Delete staff account">
         <form onSubmit={(e) => { e.preventDefault(); handleDelete(); }} className="space-y-4">
-          {deleteError && (
-            <div className="p-3 rounded-control bg-red-50 text-red-600 text-xs font-medium border border-red-100">
-              {deleteError}
-            </div>
-          )}
           <p className="text-sm">
             Deleting a staff account is permanent. This cannot be undone.
           </p>
@@ -591,3 +487,33 @@ export const StaffPage = () => {
     </div>
   );
 };
+
+function PasswordRulesChecklist({ password }: { password: string }): React.ReactNode {
+  const { met, unmet } = checkPasswordRules(password);
+
+  return (
+    <div className="mt-1 space-y-0.5">
+      {[...met, ...unmet].map((rule) => (
+        <div key={rule.id} className="flex items-center gap-1.5 text-xs">
+          <span className={`w-1.5 h-1.5 rounded-full ${
+            rule.check(password) ? 'bg-green-500' : 'bg-red-500'
+          }`} />
+          <span className={`text-foreground/70 ${
+            rule.check(password) ? 'line-through text-green-600' : 'text-red-600'
+          }`}>
+            {rule.label}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function allAddFieldsValid(newStaff: { username: string; password: string; full_name: string; role: string }): boolean {
+  return Boolean(newStaff.username && newStaff.full_name && newStaff.role)
+    && checkPasswordRules(newStaff.password).unmet.length === 0;
+}
+
+function allResetRulesMet(password: string): boolean {
+  return checkPasswordRules(password).unmet.length === 0;
+}
