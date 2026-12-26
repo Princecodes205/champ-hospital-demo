@@ -7,6 +7,13 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 .env
+.env.test
+scripts/test-staff-functions.mjs
+scripts/_activate_owner.mjs
+scripts/_test_blocked.mjs
+scripts/_tmpfetch.mjs
+scripts/_debug_staff_login.mjs
+scripts/_debug_complete_visit.mjs
 
 node_modules
 dist

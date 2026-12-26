@@ -30,10 +30,10 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1794594475.4986546,
-    "seen": 1794913690.257347,
-    "ast_hash": "d85ee2fc025212fd28239cc5a7080cdd",
-    "semantic_hash": "d85ee2fc025212fd28239cc5a7080cdd"
+    "mtime": 1796983787.3738165,
+    "seen": 1796988824.887258,
+    "ast_hash": "99fac52dbe03dd4273b9f7d037d7a09a",
+    "semantic_hash": ""
   },
   "seed-local.cjs": {
     "mtime": 1794054616.075219,
@@ -114,16 +114,16 @@
     "semantic_hash": "4ee01ad4a4b6d1f19685683b21c0534b"
   },
   "src/components/ui/index.ts": {
-    "mtime": 1794400397.1548686,
-    "seen": 1794913690.2573676,
-    "ast_hash": "4e6056a57c90d32321ce30406f00bb1e",
-    "semantic_hash": "4e6056a57c90d32321ce30406f00bb1e"
+    "mtime": 1797680010.9853866,
+    "seen": 1797697916.1295402,
+    "ast_hash": "0ba109ff5b04bbdabf1654796256e242",
+    "semantic_hash": ""
   },
   "src/features/auth/LoginPage.tsx": {
-    "mtime": 1794560238.603423,
-    "seen": 1794913690.2573688,
-    "ast_hash": "b6b696f1ffb944ba2f06374b1d4c6f85",
-    "semantic_hash": "b6b696f1ffb944ba2f06374b1d4c6f85"
+    "mtime": 1797681085.2688594,
+    "seen": 1797697916.1295502,
+    "ast_hash": "b02a1f4bd9ff2a812a9cd507a88b310d",
+    "semantic_hash": ""
   },
   "src/features/billing/HospitalSettingsPage.tsx": {
     "mtime": 1796036187.7084918,
@@ -294,9 +294,9 @@
     "semantic_hash": ""
   },
   "src/features/staff/StaffPage.tsx": {
-    "mtime": 1795509321.7841897,
-    "seen": 1795532847.763238,
-    "ast_hash": "d7b572401c8e15ae435a390a8a11e8a8",
+    "mtime": 1797681085.14526,
+    "seen": 1797697916.140527,
+    "ast_hash": "77c9948c25351c292aef9fdb470612d2",
     "semantic_hash": ""
   },
   "src/features/visits/QueuePage.tsx": {
@@ -378,22 +378,22 @@
     "semantic_hash": "660c8d4f4ef682ab7243e3637c3bb2ed"
   },
   "supabase/functions/create-staff/index.ts": {
-    "mtime": 1795190639.2841077,
-    "seen": 1795532847.7695224,
-    "ast_hash": "aa975111050921e32ce0d32c10d4f041",
+    "mtime": 1796990679.2797096,
+    "seen": 1797697916.1438544,
+    "ast_hash": "8301b5f3ca569b6add93f12f056ca36b",
     "semantic_hash": ""
   },
   "supabase/functions/reset-staff-password/index.ts": {
-    "mtime": 1794052290.29072,
-    "seen": 1794913690.2574303,
-    "ast_hash": "ba1623d1b6543b6a0b422a698da038ba",
-    "semantic_hash": "ba1623d1b6543b6a0b422a698da038ba"
+    "mtime": 1797699351.7726867,
+    "seen": 1797700794.1133115,
+    "ast_hash": "b15c07060c6c70dbb6a2498a75779396",
+    "semantic_hash": ""
   },
   "supabase/functions/toggle-staff-status/index.ts": {
-    "mtime": 1794052294.0584316,
-    "seen": 1794913690.2574315,
-    "ast_hash": "cb8e2feb879a46a280415ccd788ccd03",
-    "semantic_hash": "cb8e2feb879a46a280415ccd788ccd03"
+    "mtime": 1797699314.3941085,
+    "seen": 1797700794.1133142,
+    "ast_hash": "aa3bdb028a545ba792c4a41d7dfd19ab",
+    "semantic_hash": ""
   },
   "supabase/migrations/0001_initial_schema.sql": {
     "mtime": 1794052282.7645338,
@@ -582,9 +582,9 @@
     "semantic_hash": ""
   },
   "docs/plans/stage-2c-admission-billing.md": {
-    "mtime": 1796036902.595668,
-    "seen": 1796647409.0200822,
-    "ast_hash": "67fcd26afca5798810b33d22faf24f28",
+    "mtime": 1796908867.6038852,
+    "seen": 1796988824.9130256,
+    "ast_hash": "eeec64982e4291f8ee7df0f4b3ef231d",
     "semantic_hash": ""
   },
   "scripts/check-admission-detail.mjs": {
@@ -657,6 +657,48 @@
     "mtime": 1796637035.003238,
     "seen": 1796647408.993216,
     "ast_hash": "248d796d92b7155b21e5231b62509080",
+    "semantic_hash": ""
+  },
+  "scripts/reset-owner-password.ts": {
+    "mtime": 1796988257.9199772,
+    "seen": 1796988824.889968,
+    "ast_hash": "2579c498c40060c44d012fe530bba4eb",
+    "semantic_hash": ""
+  },
+  "src/components/ui/PasswordInput.tsx": {
+    "mtime": 1797681000.0633895,
+    "seen": 1797697916.1290898,
+    "ast_hash": "3b2805b815e44cf5ad2ce273134a3926",
+    "semantic_hash": ""
+  },
+  "src/lib/staffAuth.ts": {
+    "mtime": 1796990155.3825507,
+    "seen": 1797697916.1428297,
+    "ast_hash": "6225be3cf2dcf01725394872600bf32c",
+    "semantic_hash": ""
+  },
+  "supabase/functions/_shared/mod.ts": {
+    "mtime": 1797700631.3051262,
+    "seen": 1797700794.1129682,
+    "ast_hash": "becb996beb1b8f5c89d21131c2a18cfc",
+    "semantic_hash": ""
+  },
+  "supabase/functions/delete-staff/index.ts": {
+    "mtime": 1797699373.3344648,
+    "seen": 1797700794.1133077,
+    "ast_hash": "5ea66027b6b63d9bc1e39d936e4c9896",
+    "semantic_hash": ""
+  },
+  "CLAUDE_STAFF_FIX_PLAN.md": {
+    "mtime": 1797700765.5014799,
+    "seen": 1797700794.1154256,
+    "ast_hash": "8b5ca7f68c07bf6becacdb76e80e2ea1",
+    "semantic_hash": ""
+  },
+  "docs/plans/staff-functions-fix.md": {
+    "mtime": 1796990174.73489,
+    "seen": 1797697916.1457808,
+    "ast_hash": "7b793c39aa44a8a7b5cec79b828cc3b2",
     "semantic_hash": ""
   },
   "package-lock.json": {

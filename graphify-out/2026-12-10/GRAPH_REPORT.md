@@ -1,7 +1,7 @@
 # Graph Report - Champ Hospital  (2026-12-10)
 
 ## Corpus Check
-- 122 files · ~68,774 words
+- 122 files · ~68,661 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 9, .css 2, .example 1)
 

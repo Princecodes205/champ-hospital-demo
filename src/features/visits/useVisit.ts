@@ -141,7 +141,11 @@ export const useVisit = (visitId: string) => {
         p_diagnosis: consultationData.diagnosis,
         p_plan: consultationData.plan,
         p_doctor_id: consultationData.doctor_id,
-        p_prescriptions: consultationData.prescriptions || [],
+        // Deployed complete_visit expects p_prescriptions as a JSON string
+        // (non-empty JS arrays arrive as invalid json per Postgres). Stringify
+        // so jsonb_array_elements can parse it. Matches the normalization
+        // documented in 0015_fix_prescription_persistence.sql.
+        p_prescriptions: JSON.stringify(consultationData.prescriptions || []),
       });
       // eslint-disable-next-line no-console
       console.log('complete_visit response:', { data, error, count });

@@ -1,35 +1,35 @@
-# Graph Report - Champ Hospital  (2026-12-10)
+# Graph Report - Champ Hospital  (2026-12-19)
 
 ## Corpus Check
-- 122 files · ~68,661 words
+- 129 files · ~74,325 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 13 file(s) not represented in the graph (top: (none) 9, .css 2, .example 1)
+- Unclassified: 14 file(s) not represented in the graph (top: (none) 9, .css 2, .example 1)
 
 ## Summary
-- 568 nodes · 1202 edges · 56 communities (22 shown, 34 thin omitted)
-- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 149 edges (avg confidence: 0.97)
+- 615 nodes · 1365 edges · 50 communities (19 shown, 31 thin omitted)
+- Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 166 edges (avg confidence: 0.97)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ca2dad11`
+- Built from commit: `2b77fa55`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- react
+- reset-owner-password.ts
 - Billing Feature
 - Pharmacy Core Feature
 - AppShell.tsx
 - Domain Model & Rules
-- create-staff/index.ts
+- seed.ts
 - package.json
 - App TypeScript Config
 - Node TypeScript Config
 - verify-stage2c-api.mjs
 - supabase.ts
 - graph-traverse.py
-- dotenv
 - @supabase/supabase-js
+- dotenv
 - Lint Configuration
 - seed-stage4.cjs
 - Project Overview
@@ -40,43 +40,37 @@
 - debug-profiles.cjs
 - test-frontend-fetch.mjs
 - seed-local.cjs
-- check-stage2c-state.mjs
+- mod.ts
+- list-profiles.mjs
 - check-todays-visits.mjs
-- debug-visits.mjs
+- check-stage2c-state.mjs
 - fix-admission-services.mjs
-- list-auth-users.mjs
-- set-test-passwords.mjs
-- test-create-visit.mjs
+- debug-visits.mjs
 - App.tsx
-- ErrorBoundary.tsx
-- Feedback.tsx
-- realtime.tsx
-- App
-- SessionProvider.tsx
 
 ## God Nodes (most connected - your core abstractions)
-1. `Button()` - 38 edges
-2. `react` - 32 edges
-3. `LoadingSpinner()` - 28 edges
-4. `Input()` - 28 edges
-5. `Table()` - 24 edges
-6. `What already exists that this change extends` - 23 edges
-7. `@supabase/supabase-js` - 23 edges
-8. `useToast()` - 22 edges
-9. `supabase` - 22 edges
-10. `Tasks (build order)` - 22 edges
+1. `Button()` - 42 edges
+2. `react` - 33 edges
+3. `LoadingSpinner()` - 32 edges
+4. `Input()` - 32 edges
+5. `Table()` - 28 edges
+6. `App()` - 27 edges
+7. `EmptyState()` - 25 edges
+8. `Badge()` - 24 edges
+9. `useToast()` - 24 edges
+10. `What already exists that this change extends` - 23 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `What already exists that this change extends` --references--> `HospitalSettings`  [INFERRED]
-  docs/plans/stage-2c-admission-billing.md → src/features/billing/types.ts
-- `DONE MEANS` --references--> `Visit`  [INFERRED]
-  docs/plans/stage-2b-visit-and-patient-record.md → src/features/visits/types.ts
-- `What already exists that this change extends` --references--> `useAddVisitCharge()`  [INFERRED]
-  docs/plans/stage-2c-admission-billing.md → src/features/billing/useServices.ts
-- `Tasks (build order)` --references--> `useVisit()`  [INFERRED]
-  docs/plans/stage-2c-admission-billing.md → src/features/visits/useVisit.ts
-- `Tasks (build order)` --references--> `useDispensations()`  [INFERRED]
-  docs/plans/stage-4-pharmacy-stock.md → src/features/pharmacy/usePharmacy.ts
+- `1. New shared helper: `supabase/functions/_shared/mod.ts`` --references--> `HttpError`  [INFERRED]
+  docs/plans/staff-functions-fix.md → supabase/functions/_shared/mod.ts
+- `CORS OPTIONS fix (resolved post-STEP 3)` --references--> `optionsResponse()`  [INFERRED]
+  CLAUDE_STAFF_FIX_PLAN.md → supabase/functions/_shared/mod.ts
+- `(a) Caller checks — how the logged-in user is identified` --references--> `verifyOwner()`  [INFERRED]
+  CLAUDE_STAFF_FIX_PLAN.md → supabase/functions/_shared/mod.ts
+- `Issue 3 — Delete staff with GitHub-style confirmation` --references--> `verifyOwner()`  [INFERRED]
+  CLAUDE_STAFF_FIX_PLAN.md → supabase/functions/_shared/mod.ts
+- `Root cause` --references--> `verifyOwner()`  [INFERRED]
+  CLAUDE_STAFF_FIX_PLAN.md → supabase/functions/_shared/mod.ts
 
 ## Import Cycles
 - None detected.
@@ -88,19 +82,19 @@
 - **** — file:index.html, tech:react-19, tech:typescript, tech:vite, tech:supabase, tech:tailwind-v4, tech:tanstack-query, tech:zod, tech:oxlint [INFERRED 1.00]
 - **** — migration:0012_add_pharmacist_role, migration:0013_pharmacy_stock, migration:0014_pharmacy_functions, table:user_role, table:stock_batches, table:stock_movements, table:dispensations, function:receive_stock, function:dispense_item, function:adjust_stock [INFERRED 1.00]
 
-## Communities (56 total, 34 thin omitted)
+## Communities (50 total, 31 thin omitted)
 
-### Community 0 - "react"
-Cohesion: 0.22
-Nodes (5): react, BadgeProps, DialogProps, InputProps, LoginPage()
+### Community 0 - "reset-owner-password.ts"
+Cohesion: 0.20
+Nodes (7): admin, anon, anonKey, newPassword, ownerUsername, serviceRoleKey, supabaseUrl
 
 ### Community 1 - "Billing Feature"
 Cohesion: 0.09
-Nodes (49): Assumptions and risks, DONE MEANS, Stage 2C — Admission Billing, Status block, Tasks (build order), What already exists that this change extends, HospitalSettingsPage(), InvoicePage() (+41 more)
+Nodes (45): Assumptions and risks, DONE MEANS, Stage 2C — Admission Billing, Status block, What already exists that this change extends, InvoicePage(), navigateToInvoice(), StatusFilterValue (+37 more)
 
 ### Community 2 - "Pharmacy Core Feature"
-Cohesion: 0.09
-Nodes (60): Tasks (build order), Badge(), Button(), Dialog(), EmptyState(), LoadingSpinner(), useToast(), Input() (+52 more)
+Cohesion: 0.08
+Nodes (40): Tasks (build order), AdjustStockInput, adjustStockSchema, Dispensation, dispensationSchema, PHARMACY_QUEUE_TABS, PharmacyQueueItem, pharmacyQueueItemSchema (+32 more)
 
 ### Community 3 - "AppShell.tsx"
 Cohesion: 0.26
@@ -110,13 +104,9 @@ Nodes (4): AppShell(), ICONS, NavItem(), NavItemProps
 Cohesion: 0.05
 Nodes (4): Assumptions and risks, DONE MEANS, Stage 4 — Pharmacy and Stock, Status block
 
-### Community 5 - "create-staff/index.ts"
-Cohesion: 0.20
-Nodes (4): corsHeaders, VALID_ROLES, supabase, supabaseKey
-
 ### Community 6 - "package.json"
 Cohesion: 0.06
-Nodes (46): dependencies, date-fns@^4.4.0, lucide-react@^1.70.0, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.5, @supabase/supabase-js@^2.119.0, @tanstack/react-query@^5.107.1 (+38 more)
+Nodes (47): dependencies, date-fns@^4.4.0, lucide-react@^1.70.0, react@^19.3.1, react-dom@^19.3.1, react-router-dom@^7.18.5, @supabase/supabase-js@^2.119.0, @tanstack/react-query@^5.107.1 (+39 more)
 
 ### Community 7 - "App TypeScript Config"
 Cohesion: 0.10
@@ -132,15 +122,19 @@ Nodes (14): check(), DOCTOR_EMAIL, DOCTOR_PASS, main(), NURSE_EMAIL, NURSE_PASS,
 
 ### Community 10 - "supabase.ts"
 Cohesion: 0.06
-Nodes (36): Assumptions and risks, DONE MEANS, Scope, Stage 2B — Visit Workflow, Admission and Full Patient Record, Status block, Tasks (build order), What already exists (extended by this stage), What already exists (extended by this stage) (+28 more)
+Nodes (42): Assumptions and risks, DONE MEANS, Scope, Stage 2B — Visit Workflow, Admission and Full Patient Record, Status block, Tasks (build order), What already exists (extended by this stage), Tasks (build order) (+34 more)
 
 ### Community 12 - "graph-traverse.py"
 Cohesion: 0.21
 Nodes (8): cmd_edges(), cmd_explain(), cmd_path(), cmd_query(), describe(), edges_for(), find_nodes(), norm()
 
-### Community 13 - "dotenv"
-Cohesion: 0.25
-Nodes (4): dotenv@^18.0.9, dotenv, supabase, supabase
+### Community 13 - "@supabase/supabase-js"
+Cohesion: 0.29
+Nodes (3): @supabase/supabase-js, supabase, supabase
+
+### Community 14 - "dotenv"
+Cohesion: 0.18
+Nodes (5): dotenv@^18.0.9, dotenv, supabase, supabase, supabase
 
 ### Community 15 - "Lint Configuration"
 Cohesion: 0.33
@@ -158,43 +152,31 @@ Nodes (4): { createClient }, seed(), sleep(), supabase
 Cohesion: 0.67
 Nodes (3): anon, main(), signIn()
 
-### Community 51 - "ErrorBoundary.tsx"
-Cohesion: 0.22
-Nodes (4): ButtonProps, ErrorBoundary, Props, State
+### Community 43 - "mod.ts"
+Cohesion: 0.06
+Nodes (47): (a) Caller checks — how the logged-in user is identified, (b) Target checks — rules about the account being acted on, CORS OPTIONS fix (resolved post-STEP 3), Frontend (StaffPage.tsx) — verified correct, Issue 1 & 2 — Fix 403s / error bodies, Issue 3 — Delete staff with GitHub-style confirmation, Issue 4 — Show/hide password eye, Issue 5 — Generate password + Copy buttons (+39 more)
 
-### Community 52 - "Feedback.tsx"
-Cohesion: 0.25
-Nodes (7): Skeleton(), Toast(), ToastContext, ToastContextValue, ToastEntry, ToastProvider(), NotFoundPage()
-
-### Community 53 - "realtime.tsx"
-Cohesion: 0.29
-Nodes (5): debouncedInvalidate(), invalidationTimers, RealtimeContext, RealtimeContextType, RealtimeProvider()
-
-### Community 54 - "App"
-Cohesion: 0.40
-Nodes (3): App(), HomePage(), OverviewPage()
-
-### Community 55 - "SessionProvider.tsx"
-Cohesion: 0.40
-Nodes (3): SessionContext, SessionContextType, SessionProvider()
+### Community 52 - "App.tsx"
+Cohesion: 0.09
+Nodes (50): react, App(), queryClient, SessionProvider(), Badge(), BadgeProps, Button(), ButtonProps (+42 more)
 
 ## Knowledge Gaps
-- **34 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **31 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `@supabase/supabase-js` connect `@supabase/supabase-js` to `seed-stage2.cjs`, `create-staff/index.ts`, `package.json`, `check-tables.cjs`, `debug-profiles.cjs`, `test-frontend-fetch.mjs`, `verify-stage2c-api.mjs`, `check-stage2c-state.mjs`, `check-todays-visits.mjs`, `dotenv`, `debug-visits.mjs`, `fix-admission-services.mjs`, `list-auth-users.mjs`, `set-test-passwords.mjs`, `test-create-visit.mjs`, `seed-local.cjs`, `seed-stage4.cjs`, `supabase.ts`?**
-  _High betweenness centrality (0.217) - this node is a cross-community bridge._
+- **Why does `@supabase/supabase-js` connect `@supabase/supabase-js` to `reset-owner-password.ts`, `seed-stage2.cjs`, `seed.ts`, `package.json`, `check-tables.cjs`, `debug-profiles.cjs`, `test-frontend-fetch.mjs`, `verify-stage2c-api.mjs`, `seed-local.cjs`, `list-profiles.mjs`, `check-todays-visits.mjs`, `check-stage2c-state.mjs`, `fix-admission-services.mjs`, `debug-visits.mjs`, `dotenv`, `seed-stage4.cjs`, `supabase.ts`?**
+  _High betweenness centrality (0.315) - this node is a cross-community bridge._
 - **Should `Billing Feature` be split into smaller, more focused modules?**
-  _Cohesion score 0.08725542041248018 - nodes in this community are weakly interconnected._
-- **Why does `react` connect `react` to `Billing Feature`, `Pharmacy Core Feature`, `AppShell.tsx`, `package.json`, `supabase.ts`, `App.tsx`, `ErrorBoundary.tsx`, `Feedback.tsx`, `realtime.tsx`, `App`, `SessionProvider.tsx`?**
-  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+  _Cohesion score 0.09134906231094979 - nodes in this community are weakly interconnected._
+- **Why does `react` connect `App.tsx` to `Billing Feature`, `supabase.ts`, `AppShell.tsx`, `package.json`?**
+  _High betweenness centrality (0.071) - this node is a cross-community bridge._
 - **Should `Pharmacy Core Feature` be split into smaller, more focused modules?**
-  _Cohesion score 0.09055501460564752 - nodes in this community are weakly interconnected._
-- **Why does `@tanstack/react-query` connect `supabase.ts` to `Billing Feature`, `Pharmacy Core Feature`, `package.json`, `App.tsx`, `realtime.tsx`, `SessionProvider.tsx`?**
-  _High betweenness centrality (0.044) - this node is a cross-community bridge._
+  _Cohesion score 0.08140610545790934 - nodes in this community are weakly interconnected._
 - **Should `Domain Model & Rules` be split into smaller, more focused modules?**
   _Cohesion score 0.04830917874396135 - nodes in this community are weakly interconnected._
 - **Should `package.json` be split into smaller, more focused modules?**
-  _Cohesion score 0.05851063829787234 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.05697278911564626 - nodes in this community are weakly interconnected._
+- **Should `App TypeScript Config` be split into smaller, more focused modules?**
+  _Cohesion score 0.1 - nodes in this community are weakly interconnected._

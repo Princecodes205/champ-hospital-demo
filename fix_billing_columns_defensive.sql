@@ -1,9 +1,7 @@
 -- fix_billing_columns_defensive.sql
 -- Defensive fix: handles whatever column state the live DB is in.
 -- Checks if _naira or _kobo columns exist, adds missing ones, renames as needed.
--- Run this in Supabase SQL Editor.
-
--- ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
 -- Helper: check current column state
 -- ---------------------------------------------------------------------------
 SELECT table_name, column_name, data_type

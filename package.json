@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "reset-owner-password": "node scripts/reset-owner-password.ts",
     "preview": "vite preview"
   },
   "dependencies": {
